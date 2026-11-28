@@ -27,8 +27,11 @@ Preferences preferences;
 // --------------------------------------------------------
 // WLAN / UDP / mDNS Konfiguration
 // --------------------------------------------------------
-static const char* WIFI_SSID = "FHUHOME";
-static const char* WIFI_PASS = "Umts2017Umts2017";
+// WLAN-Zugangsdaten stehen in include/secrets.h (nicht in Git).
+// Vorlage: include/secrets.example.h kopieren und als secrets.h speichern.
+#include "secrets.h"
+static const char* WIFI_SSID = FREEMOTE_WIFI_SSID;
+static const char* WIFI_PASS = FREEMOTE_WIFI_PASS;
 
 static const char* HUB_MDNS_HOSTNAME = "freemote-hub";
 

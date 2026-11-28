@@ -4,3 +4,5 @@
 *.bin
 *.elf
 *.hex
+# Private Wi-Fi login
+include/secrets.h
