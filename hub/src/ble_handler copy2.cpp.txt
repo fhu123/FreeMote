@@ -1,0 +1,75 @@
+#include "config.h"
+#include <BLEDevice.h>
+#include <BLESecurity.h>
+
+static bool     lastBleConnected  = false;
+static unsigned long bleConnectedSinceMs = 0;
+static unsigned long lastBleWarnMs = 0;
+
+static void updateBleState() {
+  bool connected = bleKeyboard.isConnected();
+  if (connected != lastBleConnected) {
+    lastBleConnected = connected;
+    if (connected) {
+      bleConnectedSinceMs = millis();
+      Serial.println("[BLE] Verbunden.");
+    } else {
+      bleConnectedSinceMs = 0;
+      Serial.println("[BLE] Getrennt.");
+    }
+  }
+}
+
+static bool bleReadyToSend() {
+  updateBleState();
+  if (!lastBleConnected) {
+    unsigned long now = millis();
+    if (now - lastBleWarnMs > 2000) {
+      Serial.println("[BLE] Nicht verbunden - Eingabe verworfen.");
+      lastBleWarnMs = now;
+    }
+    return false;
+  }
+  if (millis() - bleConnectedSinceMs < 800) return false;
+  return true;
+}
+
+static void sendBleKey(uint8_t keycode, const char* label) {
+  if (!bleReadyToSend()) return;
+  Serial.printf("[BLE] Taste: %s\n", label);
+  bleKeyboard.press(keycode);
+  delay(30);
+  bleKeyboard.release(keycode);
+  delay(20);
+}
+
+void applyBleDisconnectFix() {
+  BLESecurity* pSecurity = new BLESecurity();
+  pSecurity->setAuthenticationMode(ESP_LE_AUTH_BOND);
+  pSecurity->setCapability(ESP_IO_CAP_NONE);
+  bleKeyboard.setBatteryLevel(100);
+  bleKeyboard.setDelay(12);
+  lastBleConnected = bleKeyboard.isConnected();
+  bleConnectedSinceMs = lastBleConnected ? millis() : 0;
+  Serial.println("[BLE] Security/Bonding aktiv.");
+}
+
+void sendBleCommand(uint16_t command) {
+  updateBleState();
+  switch (command) {
+    case 22: sendBleKey(KEY_UP_ARROW,    "UP");     break;
+    case 23: sendBleKey(KEY_DOWN_ARROW,  "DOWN");   break;
+    case 24: sendBleKey(KEY_LEFT_ARROW,  "LEFT");   break;
+    case 25: sendBleKey(KEY_RIGHT_ARROW, "RIGHT");  break;
+    case 21: sendBleKey(KEY_RETURN,      "OK");     break;
+    case 26:
+#ifdef KEY_HOME
+      sendBleKey(KEY_HOME, "HOME");
+#else
+      Serial.println("[BLE] KEY_HOME nicht vorhanden.");
+#endif
+      break;
+    default:
+      break;
+  }
+}

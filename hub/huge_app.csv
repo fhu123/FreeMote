@@ -1,0 +1,6 @@
+# Name,   Size, Type,  SubType, Offset, Flags
+nvs,      0x6000, data, nvs,     0x9000, 
+otadata,  0x2000, data, ota,     0xf000, 
+phy_init, 0x1000, data, phy,     0x11000,
+factory,  0x300000, app,  factory, 0x12000, 
+storage,  0x100000, data, spiffs, 0x312000,

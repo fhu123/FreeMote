@@ -1,0 +1,85 @@
+#include "config.h"
+#include "espnow_protocol.h"
+#include <esp_now.h>
+
+void sendBleCommand(uint16_t command);
+void sendIRCommand(uint8_t deviceId, uint16_t command);
+extern const char* HOSTNAME;
+
+void OnDataRecv(const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) {
+  if (!recv_info || !incomingData) return;
+
+  const uint8_t* mac_addr = recv_info->src_addr;
+  lastRssi = recv_info->rx_ctrl->rssi;
+  lastPacketMs = millis();
+
+  auto ensurePeerForReply = [&](const uint8_t* peerMac) -> bool {
+    if (esp_now_is_peer_exist(peerMac)) return true;
+    esp_now_peer_info_t peerInfo = {};
+    memcpy(peerInfo.peer_addr, peerMac, 6);
+    peerInfo.channel = currentChannel;
+    peerInfo.encrypt = false;
+    return (esp_now_add_peer(&peerInfo) == ESP_OK);
+  };
+
+  if (len == sizeof(discovery_cmd_t)) {
+    discovery_cmd_t discovery;
+    memcpy(&discovery, incomingData, sizeof(discovery));
+
+    if (discovery.command == 254) {
+      discovery_reply_t reply = {};
+      reply.command = 255;
+      reply.channel = currentChannel;
+      WiFi.macAddress(reply.mac);
+      snprintf(reply.hostname, sizeof(reply.hostname), "%s", HOSTNAME);
+
+      if (ensurePeerForReply(mac_addr)) {
+        esp_now_send(mac_addr, (uint8_t*)&reply, sizeof(reply));
+      }
+      return;
+    }
+  }
+
+  if (len != sizeof(remote_cmd_t)) return;
+
+  remote_cmd_t receivedData;
+  memcpy(&receivedData, incomingData, sizeof(receivedData));
+
+  if (receivedData.command == 0) {
+    struct tm timeinfo;
+    time_reply_t reply = {};
+    reply.command = 99;
+    if (getLocalTime(&timeinfo)) strftime(reply.timeStr, sizeof(reply.timeStr), "%H:%M", &timeinfo);
+    else strcpy(reply.timeStr, "----");
+
+    if (ensurePeerForReply(mac_addr)) {
+      esp_now_send(mac_addr, (uint8_t*)&reply, sizeof(reply));
+    }
+    return;
+  }
+
+  if (receivedData.deviceId == 253 && receivedData.command == 251) {
+    File f = LittleFS.open("/devices.json", "r");
+    if (!f) return;
+    String jsonContent = f.readString(); f.close();
+
+    int payloadSize = sizeof(((sync_chunk_t*)0)->payload);
+    int totalChunks = (jsonContent.length() + payloadSize - 1) / payloadSize;
+
+    for (int i = 0; i < totalChunks; i++) {
+      sync_chunk_t chunk = {};
+      chunk.command = 252; chunk.chunk_idx = i; chunk.total_chunks = totalChunks;
+
+      int start = i * payloadSize;
+      jsonContent.substring(start, start + payloadSize).toCharArray(chunk.payload, sizeof(chunk.payload));
+
+      if (ensurePeerForReply(mac_addr)) esp_now_send(mac_addr, (uint8_t*)&chunk, sizeof(chunk));
+      delay(5);
+    }
+    return;
+  }
+
+  uint8_t firetvDeviceId = hubSettings["firetvDeviceId"] | 3;
+  if (receivedData.deviceId == firetvDeviceId) sendBleCommand(receivedData.command);
+  else sendIRCommand(receivedData.deviceId, receivedData.command);
+}

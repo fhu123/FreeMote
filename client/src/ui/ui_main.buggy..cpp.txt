@@ -1,0 +1,694 @@
+// =========================================================
+// ABSCHNITT 1: INCLUDES & GLOBALE VARIABLEN
+// =========================================================
+#include "ui_main.h"
+#include <Arduino.h>
+#include <LittleFS.h>
+#include <ArduinoJson.h>
+
+extern uint8_t current_device_id;
+extern uint8_t current_device_protocol;
+extern bool hubFound;
+extern bool isScanningHub;
+
+extern void startAutoDiscovery();
+extern bool sendRemoteCommand(uint8_t deviceId, uint16_t command, uint8_t protocol);
+extern void request_tile_sync();
+extern void ui_reset_backlight_timer();
+
+static lv_obj_t * settings_panel  = NULL;
+static lv_obj_t * scan_popup      = NULL;
+static lv_obj_t * main_scr;
+static lv_obj_t * tv              = NULL;
+static lv_obj_t * device_list     = NULL;
+static lv_obj_t * control_scr;
+static lv_obj_t * ui_StatusDot;
+static lv_obj_t * ui_TimeLabel;
+static lv_obj_t * ui_BatteryLabel;
+static lv_obj_t * sync_mbox       = NULL;
+
+// Aktuell gewaehltes Geraet (Name fuer Control-Screen Titel)
+static char current_device_name[32] = "Remote";
+
+void load_devices_from_fs(lv_obj_t * dummy);
+
+typedef struct {
+    int      id;
+    int      protocol;
+    uint32_t color_val;
+    char     name[32];
+} tile_data_t;
+
+static lv_obj_t * active_list_btn = NULL;
+
+// =========================================================
+// ABSCHNITT 2: BEFEHL SENDEN (HELFER)
+// =========================================================
+static void send_command_explicit(int dev_id, int cmd_id, int proto) {
+    ui_reset_backlight_timer();
+    if (!hubFound || isScanningHub) {
+        Serial.println("Kein Hub verbunden - starte Hub-Pruefung...");
+        startAutoDiscovery();
+        ui_update_hub_status(false);
+        return;
+    }
+    bool result = sendRemoteCommand((uint8_t)dev_id, (uint16_t)cmd_id, (uint8_t)proto);
+    if (!result) {
+        hubFound = false;
+        ui_update_hub_status(false);
+    } else {
+        Serial.printf("Gesendet: Dev %d, Cmd %d, Proto %d\n", dev_id, cmd_id, proto);
+    }
+}
+
+void send_command_to_hub(int dev_id, int cmd_id) {
+    send_command_explicit(dev_id, cmd_id, (int)current_device_protocol);
+}
+
+// =========================================================
+// ABSCHNITT 3: CONTROL SCREEN — FireTV Remote Style
+//
+// Display: 240 x 320 px  (2.8", ~5.63 px/mm)
+//
+// ┌─────────────────────────────────────┐  y=0
+// │  Statusbar                          │  h=30
+// ├──────────────────────────────────── ┤  y=30
+// │ [←]    Gerätename           [HOME]  │  y=8..44
+// ├─────────────────────────────────────┤
+// │[PRIME]                    [NETFLIX] │  y=52..90
+// │         ┌─────────────┐             │
+// │         │   ▲         │             │  Ring: cx=120
+// │         │ ◄  ●OK  ►   │             │        cy=157
+// │         │   ▼         │             │        r=84
+// │         └─────────────┘             │
+// │[WAIPU]                    [APPS]    │  y=237..275
+// ├─────────────────────────────────────┤
+// │  [VOL-]    [🔇 MUTE]    [VOL+]      │  y=282..316
+// └─────────────────────────────────────┘  y=320
+//
+// Ring-Touch-Zonen (Koordinaten relativ zum Screen):
+//   OK    → Abstand vom Ringmittelpunkt < RING_INNER_R
+//   UP    → dy < 0 und |dy| > |dx|
+//   DOWN  → dy > 0 und |dy| > |dx|
+//   LEFT  → dx < 0 und |dx| > |dy|
+//   RIGHT → dx > 0 und |dx| > |dy|
+// =========================================================
+
+#define RING_CX       120
+#define RING_CY       157
+#define RING_R         84
+#define RING_INNER_R   52
+
+#define K_W   65
+#define K_H   38
+#define K_LX   6
+#define K_RX  169
+#define K_TY   52
+#define K_BY  237
+
+// BLE Commands fuer FireTV (Platzhalter - bitte anpassen)
+// HID Consumer-Codes die FireTV-Remote sendet:
+#define CMD_OK       21
+#define CMD_UP       22
+#define CMD_DOWN     23
+#define CMD_LEFT     24
+#define CMD_RIGHT    25
+#define CMD_HOME     26
+#define CMD_BACK     999   // → zurueck zum Hauptmenue
+#define CMD_APPS     27
+#define CMD_VOL_UP   16
+#define CMD_VOL_DOWN 17
+#define CMD_MUTE     100
+// App-Launch Commands (BLE - am Hub als Launch-Intents definieren!)
+#define CMD_NETFLIX  102   // → Hub sendet AVRCP/Intent fuer Netflix
+#define CMD_PRIME    101   // → Hub sendet AVRCP/Intent fuer Prime Video
+#define CMD_WAIPU    103   // → Hub sendet AVRCP/Intent fuer Waipu.TV
+
+// --------------------------------------------------------
+// Steuerelement-Button-Callback
+// --------------------------------------------------------
+static void control_btn_event_cb(lv_event_t * e) {
+    ui_reset_backlight_timer();
+    lv_obj_t * btn = lv_event_get_target(e);
+    int cmd = (int)(uintptr_t)lv_obj_get_user_data(btn);
+    if (cmd == CMD_BACK) {
+        lv_scr_load_anim(main_scr, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, false);
+    } else {
+        send_command_to_hub(current_device_id, cmd);
+    }
+}
+// --------------------------------------------------------
+// Ring Touch-Handler (CLICKED auf dem Ring-Objekt)
+// --------------------------------------------------------
+
+static void ring_touch_event_cb(lv_event_t * e) {
+    ui_reset_backlight_timer();
+    lv_indev_t * indev = lv_indev_get_act();
+    if (!indev) return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
+
+    Serial.printf("[TOUCH] x=%d y=%d | RING_CX=%d RING_CY=%d | dx=%d dy=%d dist=%d\n",
+        point.x, point.y,
+        RING_CX, RING_CY,
+        (int)point.x - RING_CX,
+        (int)point.y - RING_CY,
+        (int)sqrt((float)((point.x-RING_CX)*(point.x-RING_CX) +
+                          (point.y-RING_CY)*(point.y-RING_CY)))
+    );
+
+    int dx = (int)point.x - RING_CX;
+    int dy = (int)point.y - RING_CY;
+    int dist2  = dx*dx + dy*dy;
+    int inner2 = RING_INNER_R * RING_INNER_R;
+    int outer2 = RING_R * RING_R;
+
+    if (dist2 > outer2) return;  // ausserhalb des Rings
+
+    int cmd = -1;
+    const char * dbg = "";
+
+    if (dist2 <= inner2) {
+        cmd = CMD_OK;   dbg = "OK";
+    } else {
+        if (abs(dy) >= abs(dx)) {
+            cmd = (dy < 0) ? CMD_UP   : CMD_DOWN;
+            dbg = (dy < 0) ? "UP"     : "DOWN";
+        } else {
+            cmd = (dx < 0) ? CMD_LEFT : CMD_RIGHT;
+            dbg = (dx < 0) ? "LEFT"   : "RIGHT";
+        }
+    }
+
+    if (cmd >= 0) {
+        Serial.printf("[RING] %s (dx=%d dy=%d dist=%d)\n", dbg, dx, dy, (int)sqrt((float)dist2));
+        send_command_to_hub(current_device_id, cmd);
+    }
+}
+
+// --------------------------------------------------------
+// Hilfe: einfachen Ctrl-Button erstellen
+// --------------------------------------------------------
+
+
+static lv_obj_t* make_btn(lv_obj_t* parent, const char* label, int cmd,
+                            int x, int y, int w, int h, uint32_t color) {
+    lv_obj_t * btn = lv_btn_create(parent);
+    lv_obj_set_size(btn, w, h);
+    lv_obj_set_pos(btn, x, y);
+    lv_obj_set_user_data(btn, (void*)(uintptr_t)cmd);
+    lv_obj_add_event_cb(btn, control_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_color(btn, lv_color_hex(color), 0);
+    lv_obj_set_style_radius(btn, 8, 0);
+    lv_obj_set_style_border_width(btn, 0, 0);
+    lv_obj_t * lbl = lv_label_create(btn);
+    lv_label_set_text(lbl, label);
+    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_10, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
+    lv_obj_center(lbl);
+    return btn;
+}
+
+// --------------------------------------------------------
+// Control Screen aufbauen
+// --------------------------------------------------------
+void build_control_screen() {
+    control_scr = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(control_scr, lv_color_hex(0x0D0D0D), 0);
+    lv_obj_clear_flag(control_scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    // ── Kopfzeile: BACK | Gerätename | HOME ──────────────
+    lv_obj_t * back_btn = lv_btn_create(control_scr);
+    lv_obj_set_size(back_btn, 46, 32);
+    lv_obj_set_pos(back_btn, 6, 8);
+    lv_obj_set_user_data(back_btn, (void*)(uintptr_t)CMD_BACK);
+    lv_obj_add_event_cb(back_btn, control_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_color(back_btn, lv_color_hex(0xFF3B30), 0);
+    lv_obj_set_style_radius(back_btn, 8, 0);
+    lv_obj_set_style_border_width(back_btn, 0, 0);
+    lv_obj_t * back_lbl = lv_label_create(back_btn);
+    lv_label_set_text(back_lbl, LV_SYMBOL_LEFT);
+    lv_obj_center(back_lbl);
+
+    // Gerätename (Mitte Kopfzeile)
+    lv_obj_t * title_lbl = lv_label_create(control_scr);
+    lv_label_set_text(title_lbl, current_device_name);
+    lv_obj_set_style_text_color(title_lbl, lv_color_hex(0xAAAAAA), 0);
+    lv_obj_set_style_text_font(title_lbl, &lv_font_montserrat_10, 0);
+    lv_obj_align(title_lbl, LV_ALIGN_TOP_MID, 0, 16);
+
+    // HOME-Button
+    lv_obj_t * home_btn = lv_btn_create(control_scr);
+    lv_obj_set_size(home_btn, 62, 32);
+    lv_obj_set_pos(home_btn, 172, 8);
+    lv_obj_set_user_data(home_btn, (void*)(uintptr_t)CMD_HOME);
+    lv_obj_add_event_cb(home_btn, control_btn_event_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_set_style_bg_color(home_btn, lv_color_hex(0x1A73E8), 0);
+    lv_obj_set_style_radius(home_btn, 8, 0);
+    lv_obj_set_style_border_width(home_btn, 0, 0);
+    lv_obj_t * home_lbl = lv_label_create(home_btn);
+    lv_label_set_text(home_lbl, LV_SYMBOL_HOME " HOME");
+    lv_obj_set_style_text_font(home_lbl, &lv_font_montserrat_10, 0);
+    lv_obj_center(home_lbl);
+
+    // ── App-Kacheln in den 4 Ecken ───────────────────────
+    make_btn(control_scr, "PRIME",   CMD_PRIME,   K_LX, K_TY, K_W, K_H, 0x00A8E0);
+    make_btn(control_scr, "NETFLIX", CMD_NETFLIX, K_RX, K_TY, K_W, K_H, 0xE50914);
+    make_btn(control_scr, "WAIPU",   CMD_WAIPU,   K_LX, K_BY, K_W, K_H, 0x6A0DAD);
+    make_btn(control_scr, "APPS",    CMD_APPS,    K_RX, K_BY, K_W, K_H, 0x2C2C2E);
+
+    // ── Ring (Touch-Fläche, mit Sektoren) ────────────────
+    // Aeusserer Ring: dunkelgrau, kreisförmig
+    lv_obj_t * ring = lv_obj_create(control_scr);
+    lv_obj_set_size(ring, RING_R*2, RING_R*2);
+    lv_obj_set_pos(ring, RING_CX - RING_R, RING_CY - RING_R);
+    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ring, lv_color_hex(0x2A2A2A), 0);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(ring, lv_color_hex(0x404040), 0);
+    lv_obj_set_style_border_width(ring, 1, 0);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(ring, ring_touch_event_cb, LV_EVENT_CLICKED, NULL);
+
+    // Richtungssymbole auf dem Ring (nur optisch)
+    lv_obj_t * a_up = lv_label_create(ring);
+    lv_label_set_text(a_up, LV_SYMBOL_UP);
+    lv_obj_set_style_text_color(a_up, lv_color_hex(0x666666), 0);
+    lv_obj_align(a_up, LV_ALIGN_TOP_MID, 0, 6);
+
+    lv_obj_t * a_dn = lv_label_create(ring);
+    lv_label_set_text(a_dn, LV_SYMBOL_DOWN);
+    lv_obj_set_style_text_color(a_dn, lv_color_hex(0x666666), 0);
+    lv_obj_align(a_dn, LV_ALIGN_BOTTOM_MID, 0, -6);
+
+    lv_obj_t * a_lt = lv_label_create(ring);
+    lv_label_set_text(a_lt, LV_SYMBOL_LEFT);
+    lv_obj_set_style_text_color(a_lt, lv_color_hex(0x666666), 0);
+    lv_obj_align(a_lt, LV_ALIGN_LEFT_MID, 6, 0);
+
+    lv_obj_t * a_rt = lv_label_create(ring);
+    lv_label_set_text(a_rt, LV_SYMBOL_RIGHT);
+    lv_obj_set_style_text_color(a_rt, lv_color_hex(0x666666), 0);
+    lv_obj_align(a_rt, LV_ALIGN_RIGHT_MID, -6, 0);
+
+    // OK-Button (Anthrazit, abgesetzt vom Ring)
+    lv_obj_t * ok = lv_obj_create(ring);
+    lv_obj_set_size(ok, RING_INNER_R*2, RING_INNER_R*2);
+    lv_obj_align(ok, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_style_radius(ok, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ok, lv_color_hex(0x3C3C3E), 0);
+    lv_obj_set_style_bg_opa(ok, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(ok, 0, 0);
+    lv_obj_clear_flag(ok, LV_OBJ_FLAG_SCROLLABLE);
+    // OK-Label
+    lv_obj_t * ok_lbl = lv_label_create(ok);
+    lv_label_set_text(ok_lbl, "OK");
+    lv_obj_set_style_text_color(ok_lbl, lv_color_hex(0xCCCCCC), 0);
+    lv_obj_set_style_text_font(ok_lbl, &lv_font_montserrat_10, 0);
+    lv_obj_center(ok_lbl);
+
+    // ── Lautstärke-Zeile ──────────────────────────────────
+    make_btn(control_scr, "VOL-",         CMD_VOL_DOWN, 6,   282, 68, 34, 0x2C2C2E);
+    make_btn(control_scr, LV_SYMBOL_MUTE, CMD_MUTE,     86,  282, 68, 34, 0xFF9500);
+    make_btn(control_scr, "VOL+",         CMD_VOL_UP,   166, 282, 68, 34, 0x2C2C2E);
+}
+
+// =========================================================
+// ABSCHNITT 4: ALLGEMEINE UI-EVENTS
+// =========================================================
+static void close_settings_cb(lv_event_t * e) {
+    (void)e;
+    if (settings_panel != NULL) { lv_obj_del(settings_panel); settings_panel = NULL; }
+}
+
+static void home_btn_event_cb(lv_event_t * e) {
+    (void)e;
+    ui_reset_backlight_timer();
+    close_settings_cb(NULL);
+    if (scan_popup != NULL) { lv_obj_del(scan_popup); scan_popup = NULL; }
+    if (device_list) lv_obj_scroll_to_y(device_list, 0, LV_ANIM_ON);
+}
+
+static void source_btn_event_cb(lv_event_t * e) {
+    (void)e;
+    ui_reset_backlight_timer();
+    lv_scr_load_anim(control_scr, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, false);
+}
+
+static void games_btn_event_cb(lv_event_t * e) {
+    (void)e;
+    ui_reset_backlight_timer();
+    lv_obj_t * mbox = lv_msgbox_create(NULL, "Retro Games",
+        "NES Emulator-Modus ist in\nder Entwicklung!", NULL, true);
+    lv_obj_center(mbox);
+}
+
+// =========================================================
+// ABSCHNITT 5: FARB-HELFER
+// =========================================================
+static lv_color_t dim_color(uint32_t color_val) {
+    uint8_t r = (uint8_t)(((color_val >> 16) & 0xFF) * 0.28f + 20);
+    uint8_t g = (uint8_t)(((color_val >>  8) & 0xFF) * 0.28f + 20);
+    uint8_t b = (uint8_t)(((color_val >>  0) & 0xFF) * 0.28f + 20);
+    return lv_color_make(r, g, b);
+}
+
+// =========================================================
+// ABSCHNITT 6: GERAETE-LISTE ITEM EVENT + EINSCHALTLOGIK
+// =========================================================
+static void device_list_btn_cb(lv_event_t * e) {
+    ui_reset_backlight_timer();
+    lv_obj_t *    btn   = lv_event_get_target(e);
+    tile_data_t * tdata = (tile_data_t *)lv_obj_get_user_data(btn);
+    if (!tdata) return;
+
+    if (active_list_btn && active_list_btn != btn) {
+        tile_data_t * old = (tile_data_t *)lv_obj_get_user_data(active_list_btn);
+        if (old) lv_obj_set_style_bg_color(active_list_btn, dim_color(old->color_val), 0);
+    }
+    lv_obj_set_style_bg_color(btn, lv_color_hex(tdata->color_val), 0);
+    active_list_btn = btn;
+
+    current_device_id       = (uint8_t)tdata->id;
+    current_device_protocol = (uint8_t)tdata->protocol;
+    strncpy(current_device_name, tdata->name, sizeof(current_device_name) - 1);
+
+    Serial.printf("[UI] Geraet: %s Dev=%d Proto=%d\n",
+                  current_device_name, current_device_id, current_device_protocol);
+
+    if (!hubFound || isScanningHub) {
+        startAutoDiscovery();
+        ui_update_hub_status(false);
+        return;
+    }
+
+    if (tdata->protocol == 0) {
+        // IR
+        send_command_explicit(tdata->id, 20, 0);
+        Serial.println("[IR] cmd=20 -> TV Power");
+        lv_timer_t * t = lv_timer_create([](lv_timer_t * tmr) {
+            lv_scr_load_anim(control_scr, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, false);
+            lv_timer_del(tmr);
+        }, 1000, NULL);
+        lv_timer_set_repeat_count(t, 1);
+
+    } else if (tdata->protocol == 1) {
+        // BLE
+        send_command_explicit(tdata->id, CMD_HOME, 1);
+        Serial.println("[BLE] HOME gesendet");
+        lv_timer_t * t = lv_timer_create([](lv_timer_t * tmr) {
+            lv_scr_load_anim(control_scr, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, false);
+            lv_timer_del(tmr);
+        }, 3000, NULL);
+        lv_timer_set_repeat_count(t, 1);
+
+    } else if (tdata->protocol == 2) {
+        // HYBRID: IR weckt Stick → CEC schaltet TV an
+        send_command_explicit(tdata->id, 20, 0);
+        Serial.println("[HYBRID] IR cmd=20 -> FireTV -> CEC -> Samsung TV AN");
+        lv_timer_t * t = lv_timer_create([](lv_timer_t * tmr) {
+            lv_scr_load_anim(control_scr, LV_SCR_LOAD_ANIM_FADE_ON, 200, 0, false);
+            lv_timer_del(tmr);
+        }, 4000, NULL);
+        lv_timer_set_repeat_count(t, 1);
+    }
+}
+
+// =========================================================
+// ABSCHNITT 7: SYNC & EINSTELLUNGEN
+// =========================================================
+static void sync_hub_event_cb(lv_event_t * e) {
+    (void)e;
+    if (!hubFound || isScanningHub) {
+        lv_obj_t * err = lv_msgbox_create(NULL, "Fehler",
+            "Kein Hub verbunden!\nBitte zuerst suchen.", NULL, true);
+        lv_obj_center(err);
+        return;
+    }
+    if (sync_mbox != NULL) { lv_msgbox_close(sync_mbox); sync_mbox = NULL; }
+    sync_mbox = lv_msgbox_create(NULL, "Synchronisiere",
+        "Fordere Kacheln an...\nBitte warten.", NULL, false);
+    lv_obj_center(sync_mbox);
+    request_tile_sync();
+}
+
+void ui_sync_completed_action(void) {
+    if (sync_mbox != NULL) { lv_msgbox_close(sync_mbox); sync_mbox = NULL; }
+    lv_obj_t * ok = lv_msgbox_create(NULL, "Erfolg",
+        "Kacheln erfolgreich\nsynchronisiert!", NULL, true);
+    lv_obj_center(ok);
+    load_devices_from_fs(NULL);
+}
+
+static void rediscover_hub_event_cb(lv_event_t * e) {
+    (void)e;
+    close_settings_cb(NULL);
+    lv_obj_t * mbox = lv_msgbox_create(NULL, "Hub-Suche",
+        "UDP-Hub-Pruefung startet...", NULL, false);
+    lv_obj_center(mbox);
+    lv_timer_handler();
+    startAutoDiscovery();
+    lv_msgbox_close(mbox);
+    if (hubFound) {
+        lv_obj_t * ok = lv_msgbox_create(NULL, "Erfolg",
+            "Hub gefunden.", NULL, true);
+        lv_obj_center(ok);
+    } else {
+        lv_obj_t * err = lv_msgbox_create(NULL, "Fehler",
+            "Kein Hub gefunden.", NULL, true);
+        lv_obj_center(err);
+    }
+}
+
+static void settings_btn_event_cb(lv_event_t * e) {
+    (void)e;
+    if (settings_panel == NULL) {
+        settings_panel = lv_obj_create(lv_scr_act());
+        lv_obj_set_size(settings_panel, 220, 260);
+        lv_obj_align(settings_panel, LV_ALIGN_TOP_MID, 0, 35);
+        lv_obj_set_style_bg_color(settings_panel, lv_color_hex(0x1C1C1E), 0);
+        lv_obj_set_style_border_color(settings_panel, lv_color_hex(0x333333), 0);
+
+        lv_obj_t * close_btn = lv_btn_create(settings_panel);
+        lv_obj_set_size(close_btn, 30, 30);
+        lv_obj_align(close_btn, LV_ALIGN_TOP_RIGHT, 0, 0);
+        lv_obj_set_style_bg_color(close_btn, lv_color_hex(0xFF3B30), 0);
+        lv_obj_add_event_cb(close_btn, close_settings_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t * cl = lv_label_create(close_btn);
+        lv_label_set_text(cl, LV_SYMBOL_CLOSE);
+        lv_obj_center(cl);
+
+        lv_obj_t * title = lv_label_create(settings_panel);
+        lv_label_set_text(title, "Einstellungen");
+        lv_obj_set_style_text_color(title, lv_color_white(), 0);
+        lv_obj_align(title, LV_ALIGN_TOP_LEFT, 0, 5);
+
+        lv_obj_t * list = lv_list_create(settings_panel);
+        lv_obj_set_size(list, 190, 180);
+        lv_obj_align(list, LV_ALIGN_BOTTOM_MID, 0, -5);
+        lv_obj_set_style_bg_color(list, lv_color_hex(0x2C2C2E), 0);
+
+        lv_obj_t * b_sync = lv_list_add_btn(list, LV_SYMBOL_DOWNLOAD, " Hub Sync");
+        lv_obj_add_event_cb(b_sync, sync_hub_event_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t * b_find = lv_list_add_btn(list, LV_SYMBOL_REFRESH, " Hub neu suchen");
+        lv_obj_add_event_cb(b_find, rediscover_hub_event_cb, LV_EVENT_CLICKED, NULL);
+    }
+}
+
+// =========================================================
+// ABSCHNITT 8: STATUSLEISTE
+// =========================================================
+void ui_create_statusbar(lv_obj_t * parent) {
+    lv_obj_t * bar = lv_obj_create(parent);
+    lv_obj_set_size(bar, 240, 30);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_set_style_bg_opa(bar, 0, 0);
+    lv_obj_set_style_border_width(bar, 0, 0);
+    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+
+    ui_StatusDot = lv_obj_create(bar);
+    lv_obj_set_size(ui_StatusDot, 12, 12);
+    lv_obj_align(ui_StatusDot, LV_ALIGN_LEFT_MID, 5, 0);
+    lv_obj_set_style_radius(ui_StatusDot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ui_StatusDot, lv_color_hex(0xFF0000), 0);
+    lv_obj_set_style_border_width(ui_StatusDot, 0, 0);
+
+    ui_TimeLabel = lv_label_create(bar);
+    lv_label_set_text(ui_TimeLabel, "--:--");
+    lv_obj_set_style_text_color(ui_TimeLabel, lv_color_white(), 0);
+    lv_obj_align(ui_TimeLabel, LV_ALIGN_CENTER, 0, 0);
+
+    ui_BatteryLabel = lv_label_create(bar);
+    lv_label_set_text(ui_BatteryLabel, LV_SYMBOL_BATTERY_FULL " 100%");
+    lv_obj_set_style_text_color(ui_BatteryLabel, lv_color_white(), 0);
+    lv_obj_align(ui_BatteryLabel, LV_ALIGN_RIGHT_MID, -5, 0);
+}
+
+void ui_update_hub_status(bool success) {
+    if (!ui_StatusDot) return;
+    lv_obj_set_style_bg_color(ui_StatusDot,
+        success ? lv_color_hex(0x00FF00) : lv_color_hex(0xFF0000), 0);
+}
+
+void ui_update_time(const char * time_str) {
+    if (ui_TimeLabel) lv_label_set_text(ui_TimeLabel, time_str);
+}
+
+void ui_update_battery(int percent) {
+    if (ui_BatteryLabel) {
+        char s[20];
+        sprintf(s, LV_SYMBOL_BATTERY_FULL " %d%%", percent);
+        lv_label_set_text(ui_BatteryLabel, s);
+    }
+}
+
+// =========================================================
+// ABSCHNITT 9: GERAETE-JSON LADEN
+// =========================================================
+void load_devices_from_fs(lv_obj_t * dummy) {
+    (void)dummy;
+    if (device_list) lv_obj_clean(device_list);
+    active_list_btn = NULL;
+
+    if (!LittleFS.exists("/devices.json")) {
+        if (device_list) {
+            lv_obj_t * lbl = lv_label_create(device_list);
+            lv_label_set_text(lbl, "FreeMote Setup\n\nKlicke unten rechts\nauf das Zahnrad.");
+            lv_obj_set_style_text_color(lbl, lv_color_hex(0x888888), 0);
+            lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_center(lbl);
+        }
+        return;
+    }
+
+    File file = LittleFS.open("/devices.json", "r");
+    String jsonStr = file.readString();
+    file.close();
+
+    JsonDocument doc;
+    if (deserializeJson(doc, jsonStr)) return;
+
+    for (JsonObject obj : doc.as<JsonArray>()) {
+        const char* color_str = obj["color"] | "0066cc";
+        const char* name      = obj["name"]  | "Geraet";
+        int         dev_id    = obj["id"]    | 0;
+
+        String cs = String(color_str);
+        cs.replace("#", ""); cs.replace("0x", "");
+        uint32_t color_val = (uint32_t)strtoul(cs.c_str(), NULL, 16);
+        if (color_val == 0 && cs != "000000") color_val = 0x0066cc;
+
+        int protocol = 0;
+        if (obj["type"].is<const char*>()) {
+            const char* t = obj["type"];
+            if      (strcmp(t, "BLE")    == 0) protocol = 1;
+            else if (strcmp(t, "HYBRID") == 0) protocol = 2;
+        }
+
+        Serial.printf("[FS] %s ID=%d Proto=%d\n", name, dev_id, protocol);
+
+        lv_obj_t * item = lv_obj_create(device_list);
+        lv_obj_set_size(item, 220, 48);
+        lv_obj_set_style_bg_color(item, dim_color(color_val), 0);
+        lv_obj_set_style_bg_opa(item, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(item, 0, 0);
+        lv_obj_set_style_radius(item, 10, 0);
+        lv_obj_set_style_pad_all(item, 0, 0);
+        lv_obj_clear_flag(item, LV_OBJ_FLAG_SCROLLABLE);
+
+        lv_obj_t * bar2 = lv_obj_create(item);
+        lv_obj_set_size(bar2, 8, 48);
+        lv_obj_align(bar2, LV_ALIGN_LEFT_MID, 0, 0);
+        lv_obj_set_style_bg_color(bar2, lv_color_hex(color_val), 0);
+        lv_obj_set_style_bg_opa(bar2, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(bar2, 0, 0);
+        lv_obj_set_style_radius(bar2, 0, 0);
+
+        const char* proto_icon = (protocol == 1) ? LV_SYMBOL_BLUETOOTH :
+                                 (protocol == 2) ? LV_SYMBOL_WIFI : LV_SYMBOL_IMAGE;
+        lv_obj_t * ico = lv_label_create(item);
+        lv_label_set_text(ico, proto_icon);
+        lv_obj_set_style_text_color(ico, lv_color_hex(0xAAAAAA), 0);
+        lv_obj_align(ico, LV_ALIGN_LEFT_MID, 16, 0);
+
+        lv_obj_t * n = lv_label_create(item);
+        lv_label_set_text(n, name);
+        lv_obj_set_style_text_color(n, lv_color_white(), 0);
+        lv_label_set_long_mode(n, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(n, 140);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, 38, 0);
+
+        lv_obj_t * arr = lv_label_create(item);
+        lv_label_set_text(arr, LV_SYMBOL_RIGHT);
+        lv_obj_set_style_text_color(arr, lv_color_hex(0x555555), 0);
+        lv_obj_align(arr, LV_ALIGN_RIGHT_MID, -8, 0);
+
+        tile_data_t * tdata = (tile_data_t *)malloc(sizeof(tile_data_t));
+        tdata->id        = dev_id;
+        tdata->protocol  = protocol;
+        tdata->color_val = color_val;
+        strncpy(tdata->name, name, sizeof(tdata->name) - 1);
+        tdata->name[sizeof(tdata->name)-1] = '\0';
+        lv_obj_set_user_data(item, tdata);
+
+        lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(item, device_list_btn_cb, LV_EVENT_CLICKED, NULL);
+    }
+}
+
+// =========================================================
+// ABSCHNITT 10: HAUPT-INITIALISIERUNG DER GUI
+// =========================================================
+void ui_init(void) {
+    main_scr = lv_obj_create(NULL);
+    lv_obj_set_style_bg_color(main_scr, lv_color_hex(0x0A0A0A), 0);
+    lv_scr_load(main_scr);
+
+    ui_create_statusbar(main_scr);
+
+    device_list = lv_obj_create(main_scr);
+    lv_obj_set_size(device_list, 240, 235);
+    lv_obj_align(device_list, LV_ALIGN_TOP_MID, 0, 30);
+    lv_obj_set_style_bg_opa(device_list, 0, 0);
+    lv_obj_set_style_border_width(device_list, 0, 0);
+    lv_obj_set_style_pad_row(device_list, 6, 0);
+    lv_obj_set_style_pad_top(device_list, 4, 0);
+    lv_obj_set_style_pad_left(device_list, 10, 0);
+    lv_obj_set_style_pad_right(device_list, 10, 0);
+    lv_obj_set_flex_flow(device_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(device_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(device_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_bg_color(device_list, lv_color_hex(0x333333), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(device_list, LV_OPA_50, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(device_list, 3, LV_PART_SCROLLBAR);
+
+    load_devices_from_fs(NULL);
+
+    // Footer
+    lv_obj_t * footer = lv_obj_create(main_scr);
+    lv_obj_set_size(footer, 240, 45);
+    lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(footer, lv_color_hex(0x111111), 0);
+    lv_obj_set_style_bg_opa(footer, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(footer, 0, 0);
+
+    auto footer_btn = [&](const char* lbl, lv_event_cb_t cb,
+                           lv_align_t align, int ox) {
+        lv_obj_t * b = lv_btn_create(footer);
+        lv_obj_set_size(b, 50, 40);
+        lv_obj_align(b, align, ox, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(0x333333), 0);
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t * l = lv_label_create(b);
+        lv_label_set_text(l, lbl);
+        lv_obj_center(l);
+    };
+
+    footer_btn(LV_SYMBOL_HOME,     home_btn_event_cb,     LV_ALIGN_LEFT_MID,   5);
+    footer_btn(LV_SYMBOL_VIDEO,    source_btn_event_cb,   LV_ALIGN_CENTER,    -28);
+    footer_btn(LV_SYMBOL_PLAY,     games_btn_event_cb,    LV_ALIGN_CENTER,     28);
+    footer_btn(LV_SYMBOL_SETTINGS, settings_btn_event_cb, LV_ALIGN_RIGHT_MID,  -5);
+
+    build_control_screen();
+}

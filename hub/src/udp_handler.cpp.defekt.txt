@@ -1,0 +1,152 @@
+#include "config.h"
+#include "udp_protocol.h"
+#include <time.h>
+
+void sendBleCommand(uint16_t command);
+void sendIRCommand(uint8_t deviceId, uint16_t command);
+
+template <typename T>
+static void sendUdpStruct(const T& packet, const IPAddress& ip, uint16_t port) {
+  udp.beginPacket(ip, port);
+  udp.write(reinterpret_cast<const uint8_t*>(&packet), sizeof(T));
+  udp.endPacket();
+}
+
+void initUdp() {
+  udp.begin(UDP_PORT);
+}
+
+// Gibt protocol-string fuer deviceId aus devices.json zurueck ("IR","BLE","HYBRID")
+static String getDeviceProtocol(uint8_t deviceId) {
+  JsonArray devArray = devices["devices"].as<JsonArray>();
+  for (JsonObject dev : devArray) {
+    if ((uint8_t)dev["id"] == deviceId) {
+      return dev["type"].as<String>();
+    }
+  }
+  return "IR"; // Fallback
+}
+
+// Prueft ob ein IR-Code fuer diese deviceId+command existiert
+static bool deviceHasIrCode(uint8_t deviceId, uint16_t command) {
+  char key[16];
+  snprintf(key, sizeof(key), "%u_%u", deviceId, command);
+  return !irCodes[key].isNull();
+}
+
+void pollUdp() {
+  int packetSize = udp.parsePacket();
+  if (packetSize == 0) return;
+
+  uint8_t packetBuffer[sizeof(sync_chunk_t)] = {0};
+  int len = udp.read(packetBuffer, sizeof(packetBuffer));
+  if (len == 0) return;
+
+  lastRemoteIp   = udp.remoteIP();
+  lastRemotePort = udp.remotePort();
+  lastPacketMs   = millis();
+
+  // Discovery
+  if (len >= (int)sizeof(discovery_cmd_t)) {
+    discovery_cmd_t discovery;
+    memcpy(&discovery, packetBuffer, sizeof(discovery));
+    if (discovery.command == UDP_CMD_DISCOVER) {
+      discovery_reply_t reply;
+      reply.command = UDP_CMD_DISCOVER_REPLY;
+      reply.channel = WiFi.channel();
+
+      IPAddress localIp = WiFi.localIP();
+      reply.ip[0] = localIp[0];
+      reply.ip[1] = localIp[1];
+      reply.ip[2] = localIp[2];
+      reply.ip[3] = localIp[3];
+      reply.port = UDP_PORT;
+
+      snprintf(reply.hostname, sizeof(reply.hostname), "%s", HOSTNAME);
+      sendUdpStruct(reply, lastRemoteIp, lastRemotePort);
+      Serial.println("UDP Discovery-Reply gesendet.");
+      return;
+    }
+  }
+
+  if (len != sizeof(remote_cmd_t)) {
+    Serial.println("UDP Paketlaenge passt zu keinem Kommando.");
+    return;
+  }
+
+  remote_cmd_t receivedData;
+  memcpy(&receivedData, packetBuffer, sizeof(receivedData));
+
+  // Time-Request
+  if (receivedData.command == UDP_CMD_TIME_REQUEST) {
+    struct tm timeinfo;
+    time_reply_t reply;
+    reply.command = UDP_CMD_TIME_REPLY;
+
+    if (getLocalTime(&timeinfo))
+      strftime(reply.timeStr, sizeof(reply.timeStr), "%H:%M", &timeinfo);
+    else
+      strcpy(reply.timeStr, "--:--");
+
+    sendUdpStruct(reply, lastRemoteIp, lastRemotePort);
+    return;
+  }
+
+  // Sync-Request
+  if (receivedData.deviceId == UDP_SYNC_DEVICE_ID &&
+      receivedData.command == UDP_CMD_SYNC_REQUEST) {
+    File f = LittleFS.open("/devices.json", "r");
+    if (!f) {
+      Serial.println("devices.json nicht geoeffnet.");
+      return;
+    }
+
+    String jsonContent = f.readString();
+    f.close();
+
+    sync_chunk_t probe;
+    int payloadSize = sizeof(probe.payload);
+    int totalChunks = (jsonContent.length() + payloadSize - 1) / payloadSize;
+    if (totalChunks == 0) totalChunks = 1;
+
+    for (int i = 0; i < totalChunks; i++) {
+      sync_chunk_t chunk = {};
+      chunk.command = UDP_CMD_SYNC_CHUNK;
+      chunk.chunk_idx = i;
+      chunk.total_chunks = totalChunks;
+
+      jsonContent.substring(i * payloadSize, (i + 1) * payloadSize)
+                 .toCharArray(chunk.payload, sizeof(chunk.payload));
+
+      sendUdpStruct(chunk, lastRemoteIp, lastRemotePort);
+      delay(4);
+    }
+
+    Serial.printf("UDP Sync mit %d Chunks gesendet.\n", totalChunks);
+    return;
+  }
+
+  // Haupt-Routing
+  String proto = getDeviceProtocol(receivedData.deviceId);
+
+  Serial.printf("[ROUTE] Device %u proto=%s CMD=%u\n",
+                receivedData.deviceId, proto.c_str(), receivedData.command);
+
+  if (proto == "BLE") {
+    Serial.println("[ROUTE] -> BLE direkt");
+    sendBleCommand(receivedData.command);
+
+  } else if (proto == "HYBRID") {
+    if (deviceHasIrCode(receivedData.deviceId, receivedData.command)) {
+      Serial.println("[ROUTE] -> HYBRID: IR-Code vorhanden, sende IR");
+      sendIRCommand(receivedData.deviceId, receivedData.command);
+    } else {
+      Serial.println("[ROUTE] -> HYBRID: kein IR-Code, sende BLE");
+      sendBleCommand(receivedData.command);
+    }
+
+  } else {
+    Serial.println("[ROUTE] -> IR");
+    sendIRCommand(receivedData.deviceId, receivedData.command);
+  }
+}

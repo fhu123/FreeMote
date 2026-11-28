@@ -1,0 +1,32 @@
+#pragma once
+#include <Arduino.h>
+
+typedef struct {
+  uint8_t deviceId;
+  uint16_t command;
+  uint8_t protocol;
+} remote_cmd_t;
+
+typedef struct {
+  uint16_t command;
+  char timeStr[6];
+} time_reply_t;
+
+typedef struct {
+  uint8_t command;
+  uint8_t reserved;
+} discovery_cmd_t;
+
+typedef struct {
+  uint8_t command;
+  uint8_t channel;
+  uint8_t mac[6];
+  char hostname[16];
+} discovery_reply_t;
+
+typedef struct {
+  uint8_t command;     
+  uint8_t chunk_idx;
+  uint8_t total_chunks;
+  char payload[230];
+} sync_chunk_t;
