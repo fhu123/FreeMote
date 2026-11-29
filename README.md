@@ -127,12 +127,13 @@ FreeMote/
 │   ├── src/           main, IR, BLE, UDP, LED, file storage, web routes
 │   ├── huge_app.csv   flash partition table
 │   └── platformio.ini
-└── client/
-    ├── include/       secrets.example.h (Wi-Fi login template), LVGL config
-    ├── src/main.cpp   Wi-Fi, UDP, buttons, display, backlight
-    ├── src/ui/        LVGL screens
-    ├── lib/           FT6336U touch driver
-    └── platformio.ini
+├── client/
+│   ├── include/       secrets.example.h (Wi-Fi login template), LVGL config
+│   ├── src/main.cpp   Wi-Fi, UDP, buttons, display, backlight
+│   ├── src/ui/        LVGL screens
+│   ├── lib/           FT6336U touch driver
+│   └── platformio.ini
+└── client35/          3.5" remote for the Guition JC3248W535C (see client35/README.md)
 ```
 
 ## Known issues and to-do

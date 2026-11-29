@@ -1,0 +1,93 @@
+# FreeMote 3.5" (client35)
+
+Die zweite FreeMote-Fernbedienung für das Board **Guition JC3248W535C**: ESP32-S3 mit 16 MB Flash, 8 MB PSRAM und einem 3,5"-Touchdisplay (320×480). Sie spricht mit demselben Hub wie die 2,8"-Fernbedienung (`../client`). Am Hub musst du nichts ändern.
+
+## Stand: Meilenstein 1
+
+- Das Display läuft (AXS15231B über QSPI, mit LVGL 8.4 im Full-Refresh-Modus).
+- Der Touch läuft (der Touch-Controller sitzt im selben AXS15231B-Chip und hängt per I2C an `0x3B`).
+- WLAN verbindet sich, und die Fernbedienung findet den Hub selbst per Discovery-Broadcast auf UDP-Port 4210.
+- Jede Taste auf dem Bildschirm schickt ein `remote_cmd_t` (Gerät + Befehlscode) an den Hub.
+- Die Statuszeile zeigt die Uhrzeit vom Hub, das WLAN-Symbol und „Hub ✓“.
+
+Bildschirm (Hochformat):
+
+```
+ 12:34                    WLAN  Hub ✓
+ [ Power ]  [ Gerät 1 ]  [ Mute ]
+ [VOL +]       [ ▲ ]        [CH +]
+           [◀] [OK] [▶]
+ [VOL −]       [ ▼ ]        [CH −]
+ [ ◀ Zurück ]        [ ⌂ Home ]
+ [ Apps ]  [ Netflix ]  [ Prime ]
+ [           ▶ Spiele            ]
+     Gesendet: Gerät 1, Code 20
+```
+
+- Tippe auf **Gerät n**, um zwischen Gerät 1 und 8 umzuschalten. Die Nummer muss zur Geräte-ID im Web-Interface des Hubs passen.
+- Vol±, CH± und die Pfeile wiederholen sich, solange du sie gedrückt hältst.
+- CH+ und CH− benutzen vorerst die Codes 18 und 19 (nächster/vorheriger Titel), weil der Hub keine eigenen Kanal-Codes kennt. Lerne im IR-Scanner des Hubs auf diese Tasten einfach die Kanal-Tasten deiner alten Fernbedienung an.
+
+## Spiele
+
+**Spiele** öffnet einen eigenen Bildschirm mit Kacheln:
+
+- **Snake, Pong, Tetris-artig:** Das sind Platzhalter, die Spiele kommen später.
+- **Von SD-Karte:** Liest den Ordner `/games` auf der SD-Karte (FAT32) ein und listet Spieldateien auf: `.wad` (Doom), `.nes`, `.gb`, `.gbc`, `.sms` und `.bin` (Firmware). Starten lassen sie sich noch nicht.
+
+Plan für Doom, NES und Co.: Der ESP32 kann Programme nicht direkt von der SD-Karte ausführen. Deshalb kommt ein **Launcher**: Die Emulator-Firmware liegt als `.bin` auf der Karte. Beim Antippen wird sie in den zweiten App-Bereich im Flash kopiert, und der ESP32 startet neu in den Emulator. Es läuft also immer nur ein Programm, und keins nimmt dem anderen RAM weg. Ein Weg zurück zur Fernbedienung (z. B. BOOT-Taste beim Start) gehört dazu.
+
+Hinweis zu den Spieldateien: Für Doom gibt es mit **Freedoom** eine freie WAD-Datei. ROMs von kommerziellen Spielen wie Donkey Kong darfst du nur von Modulen nutzen, die du selbst besitzt.
+
+## Flashen
+
+1. Kopiere `include/secrets.example.h` nach `include/secrets.h` und trag dein WLAN ein. Die Datei steht in `.gitignore`.
+2. Öffne den Ordner `client35` in VS Code mit PlatformIO.
+3. Verbinde das Board per USB-C und klicke **Upload**, oder im Terminal:
+
+```
+pio run -e JC3248W535 -t upload
+pio device monitor
+```
+
+Klappt der Upload nicht: Halte **BOOT** gedrückt, drück kurz **RESET** und lass BOOT dann los.
+
+Beim ersten Build lädt PlatformIO die Plattform *pioarduino* (Arduino-Core 3.x) herunter. Die braucht die Display-Library für den QSPI-Bus.
+
+## Wenn der Touch verdreht ist
+
+Im seriellen Monitor erscheint bei jeder Berührung `[Touch] x=.. y=..`. Tippe oben links: Dort sollten beide Werte klein sein. Stimmt das nicht, stell in `include/pins.h` die Werte `TOUCH_SWAP_XY`, `TOUCH_INVERT_X` und `TOUCH_INVERT_Y` um.
+
+## Pinbelegung
+
+| Funktion | GPIO |
+|---|---|
+| Display QSPI: CS, SCK, D0–D3 | 45, 47, 21, 48, 40, 39 |
+| Hintergrundlicht (HIGH = an) | 1 |
+| Touch I2C: SDA, SCL (INT) | 4, 8 (3) |
+| SD-Karte: CS, MOSI, SCK, MISO | 10, 11, 12, 13 |
+| Lautsprecher I2S: DIN, BCLK, LRCLK | 41, 42, 2 |
+| Akkuspannung (Teiler ×1,33) | 5 |
+| **Frei auf Stecker P2** | 6, 7, 15, 16, 9, 14 (46 nur mit Vorsicht, ist ein Strapping-Pin) |
+| **Frei auf P3/P4 (QWIIC)** | 17, 18 |
+
+Diese Pins sind für die nächsten Schritte vorgesehen (siehe `include/pins.h`):
+
+- **Touch-Pads seitlich:** GPIO 6 und 7. Das sind ESP32-Touch-Kanäle, dafür brauchst du nur eine Kupferfläche.
+- **IR-LEDs:** GPIO 9 und 14, jeweils über einen Transistor (z. B. BC337 oder 2N2222), nicht direkt am Pin.
+- **Echte Tasten:** ein PCF8575 an P3/P4 (SDA 17, SCL 18), wie bei der 2,8"-Fernbedienung.
+
+## Nächste Schritte
+
+1. Echte Tasten über den PCF8575, damit man blind bedienen kann
+2. Seitliche Touch-Pads, z. B. für Lautstärke
+3. Geräteliste vom Hub laden (Hub-Sync wie in `../client`)
+4. Hintergrundlicht dimmen und Akkuanzeige über GPIO 5
+5. Einfache Spiele (Snake, Pong, Tetris-artig) als eigener Bildschirm
+
+## Quellen
+
+- [done.land: Guition JC3248W535](https://done.land/components/microcontroller/families/esp/esp32/developmentboards/esp32-s3/guitionjc3248w535/)
+- [atomic14: Guition JC3248W535](https://www.atomic14.com/esp32/boards/guition-jc3248w535/)
+- [Spotpear-Forum: Pins JC3248W535](https://spotpear.com/index/forum/detail/id/487.html)
+- [LVGL-Forum: AXS15231B-Treiber](https://forum.lvgl.io/t/jc3248w535-axs15231b-driver/18707)
