@@ -15,5 +15,7 @@ String hub_wifi_ssid();           // gespeichertes WLAN ("" = keins)
 
 bool        hub_wifi_ok();
 bool        hub_found();          // Hub hat sich in den letzten 70 s gemeldet
-const char* hub_time();           // "HH:MM" vom Hub oder "--:--"
+const char* hub_time();           // "HH:MM" (Internet oder Hub) oder "--:--"
+void        hub_set_needed(bool needed);  // Hub nur suchen, wenn ein Geraet HYBRID/BLE ist
+bool        hub_needed();
 String      hub_ip_text();

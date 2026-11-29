@@ -1,32 +1,61 @@
 # FreeMote 3.5" (client35)
 
-Die zweite FreeMote-Fernbedienung für das Board **Guition JC3248W535C**: ESP32-S3 mit 16 MB Flash, 8 MB PSRAM und einem 3,5"-Touchdisplay (320×480). Sie spricht mit demselben Hub wie die 2,8"-Fernbedienung (`../client`). Am Hub musst du nichts ändern.
+Die zweite FreeMote-Fernbedienung für das Board **Guition JC3248W535C**: ESP32-S3 mit 16 MB Flash, 8 MB PSRAM und einem 3,5"-Touchdisplay (320×480). Sie sendet **selbst IR** und lernt Codes von alten Fernbedienungen an. Ein Hub ist nicht nötig. Den alten FreeMote-Hub kann sie optional für BLE-Geräte nutzen.
 
-## Stand: Meilenstein 1
+## Stand
 
-- Das Display läuft (AXS15231B über QSPI, mit LVGL 8.4 im Full-Refresh-Modus).
-- Der Touch läuft (der Touch-Controller sitzt im selben AXS15231B-Chip und hängt per I2C an `0x3B`).
-- Das WLAN richtest du direkt am Bildschirm ein (siehe unten). Danach findet die Fernbedienung den Hub selbst per Discovery-Broadcast auf UDP-Port 4210.
-- Jede Taste auf dem Bildschirm schickt ein `remote_cmd_t` (Gerät + Befehlscode) an den Hub.
-- Die Statuszeile zeigt die Uhrzeit vom Hub, das WLAN-Symbol und „Hub ✓“.
+- Display (AXS15231B über QSPI, LVGL 8.4 im Full-Refresh-Modus) und Touch (I2C `0x3B`) laufen.
+- Das WLAN richtest du am Bildschirm ein. Die Uhrzeit kommt per NTP aus dem Internet.
+- **Geräte-Kacheln** mit Name, Farbe und Typ (IR, HYBRID, BLE), im selben Format wie beim Hub (`devices.json`, `codes.json`).
+- **IR senden** über die LED an GPIO 9 und **IR anlernen** über den Empfänger an GPIO 15 (IRremoteESP8266). Unbekannte Protokolle speichert sie als Roh-Signal.
+- Spiele: NES-Emulator von der SD-Karte (siehe unten).
 
 Bildschirm (Hochformat):
 
 ```
- 12:34                    WLAN  Hub ✓
- [ Power ]  [ Gerät 1 ]  [ Mute ]
+ 12:34                           WLAN
+ [ TV ] [ Apple TV ] [ Soundbar ] [+]    ← Geräte-Kacheln
+ [ Power ]   [ ✎ Lernen ]   [ Mute ]
  [VOL +]       [ ▲ ]        [CH +]
            [◀] [OK] [▶]
  [VOL −]       [ ▼ ]        [CH −]
  [ ◀ Zurück ]        [ ⌂ Home ]
- [ Apps ]  [ Netflix ]  [ Prime ]
- [           ▶ Spiele            ]
-     Gesendet: Gerät 1, Code 20
+ [Menü] [Netflix] [Prime] [▶ Spiele]
+       TV: Taste 20 per IR
 ```
 
-- Tippe auf **Gerät n**, um zwischen Gerät 1 und 8 umzuschalten. Die Nummer muss zur Geräte-ID im Web-Interface des Hubs passen.
+- **Kachel antippen:** Gerät auswählen. Alle Tasten gehen dann an dieses Gerät.
+- **Kachel lange drücken:** Name, Farbe und Typ ändern, Tasten anlernen, Codes erzeugen oder das Gerät löschen.
+- **+** legt ein neues Gerät an.
+- Beim ersten Start gibt es drei Beispielgeräte: TV, Apple TV und Soundbar.
 - Vol±, CH± und die Pfeile wiederholen sich, solange du sie gedrückt hältst.
-- CH+ und CH− benutzen vorerst die Codes 18 und 19 (nächster/vorheriger Titel), weil der Hub keine eigenen Kanal-Codes kennt. Lerne im IR-Scanner des Hubs auf diese Tasten einfach die Kanal-Tasten deiner alten Fernbedienung an.
+
+## IR anschließen
+
+```
+GPIO 9 ── 1 kΩ ── Basis  NPN (BC337 / 2N2222)
+                  Emitter ── GND
+                  Kollektor ── IR-LED 2 (K) ── IR-LED 1 ── 22 Ω ── 5 V
+                               (zwei LEDs in Reihe, Anode Richtung 5 V)
+
+IR-Empfänger TSOP38238 / VS1838B:  OUT ── GPIO 15,  VCC ── 3,3 V,  GND ── GND
+```
+
+Mit nur einer LED nimmst du 33 Ω statt 22 Ω. GPIO 9 und 15 liegen am Stecker **P2**.
+
+## Tasten anlernen
+
+1. Tippe auf **✎ Lernen** (oder halte die Kachel gedrückt → **Tasten anlernen**).
+2. Die erste Taste ohne Code ist schon ausgewählt, z. B. „Power“. Richte die alte Fernbedienung auf den IR-Empfänger und drück die Taste.
+3. Steht dort „Signal empfangen“, tippe auf **Testen**, um es auszuprobieren, und dann auf **Speichern**. Danach ist automatisch die nächste Taste dran.
+4. Tasten mit ✓ haben schon einen Code. Antippen, dann kannst du ihn testen, neu anlernen oder löschen.
+
+**Apple TV:** Die Siri Remote sendet kein IR, deshalb kannst du von ihr nichts anlernen. Halte die Apple-TV-Kachel gedrückt und tippe auf **Codes erzeugen**. Die FreeMote vergibt dann eigene Codes für alle Tasten. Starte danach am Apple TV unter *Einstellungen → Fernbedienungen und Geräte → Fernbedienung lernen* das Anlernen und drück die Tasten der FreeMote.
+
+**Typen:**
+- **IR:** Die FreeMote sendet selbst. Das ist der Standard.
+- **HYBRID:** IR, wenn ein Code angelernt ist, sonst über den Hub.
+- **BLE:** immer über den Hub (z. B. Fire TV). Nur in diesen beiden Fällen sucht die FreeMote überhaupt nach dem Hub.
 
 ## Spiele
 
@@ -77,20 +106,20 @@ Im seriellen Monitor erscheint bei jeder Berührung `[Touch] x=.. y=..`. Tippe o
 | SD-Karte: CS, MOSI, SCK, MISO | 10, 11, 12, 13 |
 | Lautsprecher I2S: DIN, BCLK, LRCLK | 41, 42, 2 |
 | Akkuspannung (Teiler ×1,33) | 5 |
-| **Frei auf Stecker P2** | 6, 7, 15, 16, 9, 14 (46 nur mit Vorsicht, ist ein Strapping-Pin) |
+| IR-LED (über Transistor) / IR-Empfänger | 9 / 15 (Stecker P2) |
+| **Frei auf Stecker P2** | 6, 7, 16, 14 (46 nur mit Vorsicht, ist ein Strapping-Pin) |
 | **Frei auf P3/P4 (QWIIC)** | 17, 18 |
 
 Diese Pins sind für die nächsten Schritte vorgesehen (siehe `include/pins.h`):
 
 - **Touch-Pads seitlich:** GPIO 6 und 7. Das sind ESP32-Touch-Kanäle, dafür brauchst du nur eine Kupferfläche.
-- **IR-LEDs:** GPIO 9 und 14, jeweils über einen Transistor (z. B. BC337 oder 2N2222), nicht direkt am Pin.
 - **Echte Tasten:** ein PCF8575 an P3/P4 (SDA 17, SCL 18), wie bei der 2,8"-Fernbedienung.
 
 ## Nächste Schritte
 
-1. Echte Tasten über den PCF8575, damit man blind bedienen kann
-2. Seitliche Touch-Pads, z. B. für Lautstärke
-3. Geräteliste vom Hub laden (Hub-Sync wie in `../client`)
+1. Echte Tasten über den PCF8575 (Platine einer alten Fernbedienung als Matrix, mit Lern-Modus)
+2. Webinterface: Geräte und Codes bearbeiten, Backup und Import vom Hub (`codes.json`, `devices.json`), Dateien auf die SD-Karte hochladen
+3. Seitliche Touch-Pads, z. B. für die Lautstärke
 4. Hintergrundlicht dimmen und Akkuanzeige über GPIO 5
 5. Eigene kleine Spiele (Snake, Pong) und Spielstände für NES
 

@@ -1,12 +1,14 @@
 // ============================================================
 // FreeMote 3.5" – Fernbedienung fuer Guition JC3248W535C
-// Meilenstein 1: Display + Touch laufen, Tastendruck -> UDP an den Hub
+// Fernbedienung mit eigenem IR (senden + anlernen); Hub nur noch optional
 // ============================================================
 #include <Arduino.h>
 #include <lvgl.h>
 
 #include "display.h"
 #include "hub_link.h"
+#include "ir.h"
+#include "store.h"
 #include "ui.h"
 #include "wifi_setup.h"
 
@@ -20,6 +22,8 @@ void setup() {
     Serial.println("Display-Start fehlgeschlagen – bitte Log pruefen.");
   }
 
+  store_begin();                  // Geraete + IR-Codes aus dem Flash
+  ir_begin();
   bool hasWifi = hub_begin();
   ui_begin();
   if (!hasWifi) wifisetup_open();   // erster Start: WLAN am Bildschirm einrichten

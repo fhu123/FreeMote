@@ -45,7 +45,7 @@
 // Stecker P3/P4 (QWIIC): GPIO 17, 18
 #define PIN_TOUCHPAD_LEFT   6   // ESP32-Touch-Kanal T6 (seitliches Touch-Pad)
 #define PIN_TOUCHPAD_RIGHT  7   // ESP32-Touch-Kanal T7 (seitliches Touch-Pad)
-#define PIN_IR_LED_1        9   // IR-LED 1 (ueber Transistor!)
-#define PIN_IR_LED_2       14   // IR-LED 2 (optional)
+#define PIN_IR_TX           9   // IR-LED(s) ueber Transistor! 2 LEDs in Reihe am selben Transistor
+#define PIN_IR_RX          15   // IR-Empfaenger (TSOP38238 / VS1838B) zum Anlernen, an 3,3 V
 #define PIN_EXT_SDA        17   // z. B. PCF8575 fuer echte Tasten
 #define PIN_EXT_SCL        18

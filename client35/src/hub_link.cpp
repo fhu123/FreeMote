@@ -26,6 +26,7 @@ static uint32_t  lastHubMs    = 0;   // letzte Antwort vom Hub
 static uint32_t  lastSearchMs = 0;
 static uint32_t  lastTimeReqMs = 0;
 static bool      everHeard    = false;
+static bool      hubNeeded    = false;  // nur suchen, wenn ein Geraet den Hub braucht
 static char      timeStr[6]   = "--:--";
 
 static constexpr uint32_t HUB_TIMEOUT_MS   = 70000;
@@ -182,10 +183,13 @@ void hub_loop() {
                   WiFi.localIP().toString().c_str(), CLIENT_UDP_PORT,
                   udpStarted ? "offen" : "FEHLER");
     lastSearchMs = 0;
-    if (udpStarted) searchHub();
+    if (udpStarted && hubNeeded) searchHub();
+    // Uhrzeit aus dem Internet (Deutschland, mit Sommerzeit)
+    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.nist.gov");
   }
 
   receive();
+  if (!hubNeeded) return;   // kein Geraet laeuft ueber den Hub
 
   uint32_t now = millis();
   if (!hub_found() && now - lastSearchMs > SEARCH_EVERY_MS) {
@@ -219,7 +223,19 @@ bool hub_found() {
   return everHeard && (millis() - lastHubMs < HUB_TIMEOUT_MS);
 }
 
-const char* hub_time() { return timeStr; }
+const char* hub_time() {
+  // Zuerst Internet-Zeit (NTP), sonst die Zeit vom Hub
+  static char ntpStr[6];
+  struct tm t;
+  if (getLocalTime(&t, 0) && t.tm_year > 120) {
+    strftime(ntpStr, sizeof(ntpStr), "%H:%M", &t);
+    return ntpStr;
+  }
+  return timeStr;
+}
+
+void hub_set_needed(bool needed) { hubNeeded = needed; }
+bool hub_needed() { return hubNeeded; }
 
 String hub_ip_text() {
   return hubKnown() ? hubIp.toString() : String("?");
