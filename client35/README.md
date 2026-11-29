@@ -6,7 +6,7 @@ Die zweite FreeMote-Fernbedienung für das Board **Guition JC3248W535C**: ESP32-
 
 - Das Display läuft (AXS15231B über QSPI, mit LVGL 8.4 im Full-Refresh-Modus).
 - Der Touch läuft (der Touch-Controller sitzt im selben AXS15231B-Chip und hängt per I2C an `0x3B`).
-- WLAN verbindet sich, und die Fernbedienung findet den Hub selbst per Discovery-Broadcast auf UDP-Port 4210.
+- Das WLAN richtest du direkt am Bildschirm ein (siehe unten). Danach findet die Fernbedienung den Hub selbst per Discovery-Broadcast auf UDP-Port 4210.
 - Jede Taste auf dem Bildschirm schickt ein `remote_cmd_t` (Gerät + Befehlscode) an den Hub.
 - Die Statuszeile zeigt die Uhrzeit vom Hub, das WLAN-Symbol und „Hub ✓“.
 
@@ -41,9 +41,8 @@ Hinweis zu den Spieldateien: Für Doom gibt es mit **Freedoom** eine freie WAD-D
 
 ## Flashen
 
-1. Kopiere `include/secrets.example.h` nach `include/secrets.h` und trag dein WLAN ein. Die Datei steht in `.gitignore`.
-2. Öffne den Ordner `client35` in VS Code mit PlatformIO.
-3. Verbinde das Board per USB-C und klicke **Upload**, oder im Terminal:
+1. Öffne den Ordner `client35` in VS Code mit PlatformIO.
+2. Verbinde das Board per USB-C und klicke **Upload**, oder im Terminal:
 
 ```
 pio run -e JC3248W535 -t upload
@@ -53,6 +52,15 @@ pio device monitor
 Klappt der Upload nicht: Halte **BOOT** gedrückt, drück kurz **RESET** und lass BOOT dann los.
 
 Beim ersten Build lädt PlatformIO die Plattform *pioarduino* (Arduino-Core 3.x) herunter. Die braucht die Display-Library für den QSPI-Bus.
+
+## WLAN einrichten
+
+1. Beim ersten Start erscheint **WLAN einrichten** mit einer Liste der gefundenen Netze. Das stärkste steht oben.
+2. Tippe dein WLAN an, gib das Passwort über die Bildschirmtastatur ein und drück den Haken ✓. Mit **Passwort anzeigen** siehst du, was du getippt hast.
+3. Die Fernbedienung testet die Verbindung. Erst wenn sie klappt, speichert sie die Daten im Flash. Bei einem Fehler kannst du das Passwort korrigieren und es nochmal versuchen.
+4. Später änderst du das WLAN, indem du oben auf das **WLAN-Symbol** tippst.
+
+Optional: Wenn du `include/secrets.example.h` nach `include/secrets.h` kopierst und dort dein WLAN einträgst, ist es schon vorbelegt. Dann erscheint die Einrichtung beim ersten Start nicht. Die Datei steht in `.gitignore`.
 
 ## Wenn der Touch verdreht ist
 

@@ -4,6 +4,7 @@
 #include <Preferences.h>
 
 #include "games.h"
+#include "wifi_setup.h"
 #include "hub_link.h"
 #include "protocol.h"
 
@@ -99,8 +100,16 @@ void ui_begin() {
   lv_obj_align(lblTime, LV_ALIGN_TOP_LEFT, 10, 8);
   lv_label_set_text(lblTime, "--:--");
 
-  lblWifi = lv_label_create(scr);
-  lv_obj_align(lblWifi, LV_ALIGN_TOP_RIGHT, -90, 10);
+  // WLAN-Symbol: antippen oeffnet die WLAN-Einrichtung
+  lv_obj_t* wifiBtn = lv_btn_create(scr);
+  lv_obj_set_size(wifiBtn, 48, 34);
+  lv_obj_align(wifiBtn, LV_ALIGN_TOP_RIGHT, -80, 4);
+  lv_obj_set_style_bg_color(wifiBtn, COL_BTN, 0);
+  lv_obj_set_style_shadow_width(wifiBtn, 0, 0);
+  lv_obj_add_event_cb(wifiBtn, [](lv_event_t*) { wifisetup_open(); },
+                      LV_EVENT_CLICKED, nullptr);
+  lblWifi = lv_label_create(wifiBtn);
+  lv_obj_center(lblWifi);
 
   lblHub = lv_label_create(scr);
   lv_obj_align(lblHub, LV_ALIGN_TOP_RIGHT, -10, 10);
@@ -167,6 +176,15 @@ void ui_update_status() {
   lv_label_set_text(lblWifi, LV_SYMBOL_WIFI);
   lv_obj_set_style_text_color(lblWifi,
       hub_wifi_ok() ? lv_color_hex(0x2ECC71) : lv_color_hex(0x7F8C8D), 0);
+
+  // Hinweis, wenn das WLAN laenger nicht klappt (z. B. neues Passwort)
+  static bool hintShown = false;
+  if (!hub_wifi_ok() && millis() > 20000 && !hintShown) {
+    lv_label_set_text(lblLast, "Kein WLAN - oben auf " LV_SYMBOL_WIFI " tippen");
+    hintShown = true;
+  } else if (hub_wifi_ok()) {
+    hintShown = false;
+  }
 
   lv_label_set_text(lblHub, hub_found() ? "Hub " LV_SYMBOL_OK : "Hub ?");
   lv_obj_set_style_text_color(lblHub,

@@ -8,6 +8,7 @@
 #include "display.h"
 #include "hub_link.h"
 #include "ui.h"
+#include "wifi_setup.h"
 
 void setup() {
   Serial.begin(115200);
@@ -19,8 +20,9 @@ void setup() {
     Serial.println("Display-Start fehlgeschlagen – bitte Log pruefen.");
   }
 
-  hub_begin();
+  bool hasWifi = hub_begin();
   ui_begin();
+  if (!hasWifi) wifisetup_open();   // erster Start: WLAN am Bildschirm einrichten
 
   lv_timer_handler();            // erstes Bild zeichnen ...
   display_set_brightness(200);   // ... dann Licht an

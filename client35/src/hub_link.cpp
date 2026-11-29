@@ -5,7 +5,16 @@
 #include <Preferences.h>
 
 #include "protocol.h"
-#include "secrets.h"   // FREEMOTE_WIFI_SSID / FREEMOTE_WIFI_PASS (nicht im Git)
+
+// secrets.h ist optional: Wenn vorhanden, dienen die Daten nur als Vorbelegung.
+// Normalerweise richtest du das WLAN direkt am Bildschirm ein.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef FREEMOTE_WIFI_SSID
+#define FREEMOTE_WIFI_SSID ""
+#define FREEMOTE_WIFI_PASS ""
+#endif
 
 static WiFiUDP     udp;
 static Preferences prefs;
@@ -100,15 +109,62 @@ static void receive() {
 }
 
 // ------------------------------------------------------------
-void hub_begin() {
+// ------------------------------------------------------------
+// WLAN-Zugangsdaten: im Flash (Preferences "fm35wifi") gespeichert
+// ------------------------------------------------------------
+static String wifiSsid;
+static String wifiPass;
+
+static void loadWifi() {
+  prefs.begin("fm35wifi", true);
+  wifiSsid = prefs.getString("ssid", "");
+  wifiPass = prefs.getString("pass", "");
+  prefs.end();
+  if (wifiSsid.isEmpty() && strlen(FREEMOTE_WIFI_SSID) > 0) {
+    wifiSsid = FREEMOTE_WIFI_SSID;   // Vorbelegung aus secrets.h
+    wifiPass = FREEMOTE_WIFI_PASS;
+  }
+}
+
+bool hub_begin() {
   loadHub();
+  loadWifi();
+  WiFi.persistent(false);          // wir speichern selbst
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("freemote35");
   WiFi.setSleep(false);            // schnellere Reaktion auf Tasten
   WiFi.setAutoReconnect(true);
-  WiFi.begin(FREEMOTE_WIFI_SSID, FREEMOTE_WIFI_PASS);
-  Serial.println("[WLAN] Verbinde ...");
+  if (wifiSsid.isEmpty()) {
+    Serial.println("[WLAN] Noch kein WLAN eingerichtet.");
+    return false;
+  }
+  WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+  Serial.printf("[WLAN] Verbinde mit \"%s\" ...\n", wifiSsid.c_str());
+  return true;
 }
+
+void hub_wifi_try(const char* ssid, const char* pass) {
+  WiFi.disconnect();
+  WiFi.begin(ssid, pass);
+  Serial.printf("[WLAN] Teste \"%s\" ...\n", ssid);
+}
+
+void hub_wifi_save(const char* ssid, const char* pass) {
+  wifiSsid = ssid;
+  wifiPass = pass;
+  prefs.begin("fm35wifi", false);
+  prefs.putString("ssid", wifiSsid);
+  prefs.putString("pass", wifiPass);
+  prefs.end();
+  Serial.printf("[WLAN] \"%s\" gespeichert.\n", ssid);
+}
+
+void hub_wifi_restore() {
+  WiFi.disconnect();
+  if (!wifiSsid.isEmpty()) WiFi.begin(wifiSsid.c_str(), wifiPass.c_str());
+}
+
+String hub_wifi_ssid() { return wifiSsid; }
 
 void hub_loop() {
   if (WiFi.status() != WL_CONNECTED) {
