@@ -47,6 +47,7 @@ static void displayTask(void* arg) {
   for (;;) {
     xQueueReceive(vidQueue, &bmp, portMAX_DELAY);
     screen_nes_frame((const uint8_t**)bmp->line);
+    vTaskDelay(1);   /* kurz Luft lassen, sonst schlaegt der Watchdog zu */
   }
 }
 

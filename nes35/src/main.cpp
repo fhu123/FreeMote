@@ -10,6 +10,11 @@
 #include <SPI.h>
 #include <SD.h>
 #include <esp_ota_ops.h>
+#include <esp_task_wdt.h>
+#include <esp_system.h>
+
+// Der Emulator laeuft im Arduino-Haupttask: etwas mehr Stack geben
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 #include "nes35.h"
 #include "pins.h"
@@ -145,6 +150,13 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.println("\n=== FreeMote NES ===");
+  Serial.printf("[Start] Grund des letzten Neustarts: %d (1=Einschalten, 4=Absturz, 5-7=Watchdog)\n",
+                (int)esp_reset_reason());
+
+  // Watchdog fuer die Leerlauf-Tasks abschalten: Emulator und Display
+  // lasten beide Kerne voll aus (so macht es auch das nofrendo-Beispiel).
+  esp_task_wdt_delete(xTaskGetIdleTaskHandleForCore(0));
+  esp_task_wdt_delete(xTaskGetIdleTaskHandleForCore(1));
 
   // Notausgang: BOOT-Taste beim Start gehalten -> Fernbedienung
   pinMode(0, INPUT_PULLUP);
