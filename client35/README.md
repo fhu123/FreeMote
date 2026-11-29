@@ -32,10 +32,11 @@ Bildschirm (Hochformat):
 
 **Spiele** öffnet einen eigenen Bildschirm mit Kacheln:
 
-- **Snake, Pong, Tetris-artig:** Das sind Platzhalter, die Spiele kommen später.
-- **Von SD-Karte:** Liest den Ordner `/games` auf der SD-Karte (FAT32) ein und listet Spieldateien auf: `.wad` (Doom), `.nes`, `.gb`, `.gbc`, `.sms` und `.bin` (Firmware). Starten lassen sie sich noch nicht.
+- **NES:** Startet den NES-Emulator von der SD-Karte (`/games/nes.bin`, siehe [`../nes35`](../nes35/README.md)). Beim ersten Mal wird er in den zweiten App-Bereich im Flash kopiert (ca. 10 Sekunden), danach startet er sofort. Im Emulator geht es über **=** → **Fernbedienung** zurück.
+- **Snake, Pong:** Platzhalter, die Spiele kommen später.
+- **Von SD-Karte neu einlesen:** Listet Dateien im Ordner `/games` auf. Eine `.bin`-Datei startest du durch Antippen (Launcher).
 
-Plan für Doom, NES und Co.: Der ESP32 kann Programme nicht direkt von der SD-Karte ausführen. Deshalb kommt ein **Launcher**: Die Emulator-Firmware liegt als `.bin` auf der Karte. Beim Antippen wird sie in den zweiten App-Bereich im Flash kopiert, und der ESP32 startet neu in den Emulator. Es läuft also immer nur ein Programm, und keins nimmt dem anderen RAM weg. Ein Weg zurück zur Fernbedienung (z. B. BOOT-Taste beim Start) gehört dazu.
+So funktioniert der Launcher: Der ESP32 kann Programme nicht direkt von der SD-Karte ausführen. Deshalb kopiert die Fernbedienung die `.bin` in den zweiten App-Bereich (`app1` in `default_16MB.csv`) und startet neu. Es läuft immer nur ein Programm, keins nimmt dem anderen RAM weg. Notausgang im Emulator: Beim Einschalten die BOOT-Taste halten.
 
 Hinweis zu den Spieldateien: Für Doom gibt es mit **Freedoom** eine freie WAD-Datei. ROMs von kommerziellen Spielen wie Donkey Kong darfst du nur von Modulen nutzen, die du selbst besitzt.
 
@@ -91,7 +92,7 @@ Diese Pins sind für die nächsten Schritte vorgesehen (siehe `include/pins.h`):
 2. Seitliche Touch-Pads, z. B. für Lautstärke
 3. Geräteliste vom Hub laden (Hub-Sync wie in `../client`)
 4. Hintergrundlicht dimmen und Akkuanzeige über GPIO 5
-5. Einfache Spiele (Snake, Pong, Tetris-artig) als eigener Bildschirm
+5. Eigene kleine Spiele (Snake, Pong) und Spielstände für NES
 
 ## Quellen
 

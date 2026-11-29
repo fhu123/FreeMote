@@ -5,6 +5,7 @@
 #include <SD.h>
 #include <lvgl.h>
 
+#include "launcher.h"
 #include "pins.h"
 
 // ------------------------------------------------------------
@@ -45,9 +46,35 @@ static void back_event(lv_event_t*) {
   if (scrBack) lv_scr_load(scrBack);
 }
 
+// Fortschritt beim Kopieren sofort anzeigen
+static void show_progress(const char* text) {
+  lv_label_set_text(lblInfo, text);
+  lv_refr_now(nullptr);
+}
+
+// Firmware von der SD-Karte starten (kehrt bei Erfolg nicht zurueck)
+static void launch(const String& path) {
+  if (!sd_mount()) {
+    lv_label_set_text(lblInfo, "Keine SD-Karte gefunden.");
+    return;
+  }
+  String err = launcher_start(path.c_str(), show_progress);
+  lv_label_set_text(lblInfo, err.c_str());
+}
+
+static void nes_event(lv_event_t*) { launch("/games/nes.bin"); }
+
 static void sd_file_event(lv_event_t* e) {
-  const char* name = lv_list_get_btn_text(listSd, lv_event_get_target(e));
-  lv_label_set_text_fmt(lblInfo, "%s\nStarten kommt in einem spaeteren Schritt.", name);
+  String name = lv_list_get_btn_text(listSd, lv_event_get_target(e));
+  String lower = name;
+  lower.toLowerCase();
+  if (lower.endsWith(".bin")) {
+    launch("/games/" + name);
+  } else if (lower.endsWith(".nes")) {
+    lv_label_set_text(lblInfo, "NES-Spiele gehoeren nach /games/nes/.\nDann oben auf \"NES\" tippen.");
+  } else {
+    lv_label_set_text_fmt(lblInfo, "%s\nDafuer gibt es noch keinen Emulator.", name.c_str());
+  }
 }
 
 static void sd_scan() {
@@ -127,11 +154,11 @@ static void build() {
   lv_obj_align(title, LV_ALIGN_TOP_RIGHT, -12, 12);
 
   // Kacheln: eingebaute Spiele (Platzhalter) + SD-Karte
-  make_tile(scrGames, 8,   52, "Snake\n(bald)", lv_color_hex(0x1E8449), soon_event);
-  make_tile(scrGames, 164, 52, "Pong\n(bald)",  lv_color_hex(0x1F618D), soon_event);
+  make_tile(scrGames, 8,   52, LV_SYMBOL_PLAY " NES\n(von SD-Karte)", lv_color_hex(0xB03A2E), nes_event);
+  make_tile(scrGames, 164, 52, "Snake\n(bald)", lv_color_hex(0x1E8449), soon_event);
   make_tile(scrGames, 8,  124, LV_SYMBOL_SD_CARD " Von SD-Karte\nneu einlesen",
             lv_color_hex(0x5B2C6F), sd_refresh_event);
-  make_tile(scrGames, 164, 124, "Tetris-artig\n(bald)", lv_color_hex(0x9A7D0A), soon_event);
+  make_tile(scrGames, 164, 124, "Pong\n(bald)", lv_color_hex(0x1F618D), soon_event);
 
   // Liste der Spieldateien auf der SD-Karte
   listSd = lv_list_create(scrGames);

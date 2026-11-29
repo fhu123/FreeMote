@@ -133,7 +133,8 @@ FreeMote/
 │   ├── src/ui/        LVGL screens
 │   ├── lib/           FT6336U touch driver
 │   └── platformio.ini
-└── client35/          3.5" remote for the Guition JC3248W535C (see client35/README.md)
+├── client35/          3.5" remote for the Guition JC3248W535C (see client35/README.md)
+└── nes35/             NES emulator for the 3.5" remote, started from the SD card
 ```
 
 ## Known issues and to-do
