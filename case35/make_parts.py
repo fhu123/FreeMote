@@ -3,7 +3,8 @@
 #
 # Erzeugt im Ordner stl/:
 #   toleranz_test.stl     Teststreifen: jede Lochform in 3 Groessen
-#   tastenplatte.stl      Abdeckplatte mit allen Tasten (Entwurf)
+#   tastenplatte.stl      Abdeckplatte mit allen Tasten der Matte (alt)
+#   oberschale.stl        Obere Gehaeusehaelfte (Display + Tasten)
 #
 # Aufruf:  python make_parts.py
 # Braucht: pip install manifold3d numpy
@@ -23,7 +24,13 @@ DPAD_D    = 31.5    # Steuerkreuz aussen
 
 # --- Druck ---------------------------------------------------
 PLATE_T   = 2.0     # Plattendicke. Tasten muessen ca. 1-1,5 mm herausschauen!
-TOLERANCE = 0.4     # Spiel um jede Taste (nach dem Toleranztest anpassen)
+TOLERANCE = 0.4     # nur noch fuer den Teststreifen-Standard
+# Ergebnis Toleranztest (Spiel je Lochform):
+TOL = {"round": 0.4, "oblong": 0.6, "dpad": 0.4}
+# Kleine Stufe an der Innenseite (= letzte Druckschicht, Front liegt auf dem
+# Druckbett): Loch dort etwas groesser, damit nichts am Rand haengt.
+RELIEF_D  = 0.3     # so viel groesser (Durchmesser)
+RELIEF_H  = 0.3     # so tief (ca. 1-2 Schichten)
 TEST_TOLS = [0.2, 0.4, 0.6]   # Groessen im Teststreifen (1, 2, 3 Punkte)
 SEG       = 96      # Rundheit der Kreise
 
@@ -62,7 +69,9 @@ def rounded_rect(w, h, r):
     core = CrossSection.square([w - 2 * r, h - 2 * r], center=True)
     return core.offset(r, JoinType.Round, 2.0, SEG)
 
-def key_hole(form, tol):
+def key_hole(form, tol=None):
+    if tol is None:
+        tol = TOL[form]
     if form == "round":
         return circle(ROUND_D + tol)
     if form == "oblong":

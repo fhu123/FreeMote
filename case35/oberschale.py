@@ -1,0 +1,188 @@
+# ============================================================
+# FreeMote 3.5" - Oberschale (vordere Gehaeusehaelfte)
+#
+# Erzeugt stl/oberschale.stl
+# Druck: Front liegt auf dem Druckbett (z = 0), Waende wachsen nach oben.
+# Alle Masse in mm. Koordinaten in der Planung: x = quer (0 = Mitte),
+# y = von der Oberkante (IR-Seite) nach unten.
+#
+# Aufruf: python oberschale.py   (braucht manifold3d, numpy)
+# ============================================================
+import math
+import os
+
+from manifold3d import CrossSection, Manifold, JoinType
+
+from make_parts import TOL, RELIEF_D, RELIEF_H, ROUND_D, OBLONG_W, OBLONG_H, DPAD_D, save_stl
+
+SEG = 96
+
+# --- Gehaeuse ------------------------------------------------
+CASE_W   = 72.0     # Breite
+CASE_L   = 175.0    # Laenge
+CASE_R   = 10.0     # Eckradius (Draufsicht)
+TOP_H    = 13.5     # Tiefe der Oberschale (bis zur Trennfuge)
+EDGE_R   = 3.0      # Rundung der Vorderkante
+WALL     = 2.0      # Seitenwand
+FRONT_T  = 2.0      # Frontplatte
+LIP_H    = 1.5      # Steg an der Fuge (greift in die Rueckwand)
+LIP_W    = 1.0
+
+# --- Display-Modul JC3248W535 -------------------------------
+MOD_W, MOD_L = 62.0, 94.5
+MOD_CLR  = 0.3      # Spiel rundum
+MOD_R    = 3.0
+MOD_Y    = 17.0     # Oberkante Modul-Tasche (von der Gehaeuse-Oberkante)
+LIP      = 1.5      # Rand, der vorne ueber das Modul greift
+WIN_CHAMFER = 1.0   # Fase am Fenster (aussen)
+FRAME_T  = 1.2      # Fuehrungsrahmen um das Modul
+FRAME_H  = 6.0
+
+# --- Tasten (x, y von Oberkante) ----------------------------
+KEYS = [
+    ("home",   "round",  -8.0, 120.0),
+    ("menu",   "round",   8.0, 120.0),
+    ("power",  "round", -26.0, 126.0),
+    ("vol_up", "oblong",-26.0, 138.0),
+    ("vol_dn", "oblong",-26.0, 150.0),
+    ("mute",   "round", -26.0, 162.0),
+    ("dpad",   "dpad",    0.0, 146.0),
+    ("back",   "round",  26.0, 136.0),
+    ("jump",   "round",  26.0, 154.0),
+]
+
+# --- Verschraubung (M3 + Sechskantmutter) -------------------
+POSTS    = [(-28.5, 8.0), (28.5, 8.0), (-14.0, 169.0), (14.0, 169.0)]
+POST_D   = 9.0
+SCREW_D  = 3.2
+SCREW_Z  = 4.0      # Bohrung endet hier (nicht durch die Front)
+NUT_AF   = 5.8      # Schluesselweite Tasche (Mutter 5,5)
+NUT_H    = 2.6
+
+# --- IR-Streifen an der Oberkante ---------------------------
+IR_LED_X  = [-14.0, 14.0]
+IR_LED_D  = 5.3     # Loch fuer TSAL6200 (5 mm)
+IR_RX_W, IR_RX_H = 7.0, 5.5   # Fenster fuer den Empfaenger
+IR_Z      = 7.0     # Hoehe der Lochmitte ueber der Front
+STRIP_W   = 40.0    # Lochraster-Streifen
+STRIP_Y   = (6.0, 16.0)
+STRIP_Z   = 9.5     # Streifen liegt auf dieser Hoehe auf
+HOLDER_W  = 3.2     # Halter neben dem Streifen
+LEDGE_W   = 1.8     # Auflage unter dem Streifenrand
+
+# --- USB-C unten mittig -------------------------------------
+USB_W, USB_H = 9.4, 3.6
+USB_Z     = 9.0
+
+# ------------------------------------------------------------
+def P(x, y):
+    """Planungs-Koordinaten (Blick von vorn) -> Modell.
+    Die Front liegt beim Druck unten, deshalb ist x gespiegelt."""
+    return [-x, -y]
+
+def rrect(w, h, r, cx=0.0, cy=0.0):
+    r = min(r, w / 2 - 0.01, h / 2 - 0.01)
+    core = CrossSection.square([w - 2 * r, h - 2 * r], center=True)
+    return core.offset(r, JoinType.Round, 2.0, SEG).translate(P(cx, cy))
+
+def outline(inset=0.0):
+    return rrect(CASE_W - 2 * inset, CASE_L - 2 * inset, CASE_R - inset, 0, CASE_L / 2)
+
+def slab(cs, z0, z1):
+    return cs.extrude(z1 - z0).translate([0, 0, z0])
+
+def hull_slices(slices):
+    """slices: Liste (CrossSection, z). Konvexe Huelle aller Scheiben."""
+    parts = [cs.extrude(0.001).translate([0, 0, z]) for cs, z in slices]
+    return Manifold.batch_hull(parts)
+
+def circle(d, x=0.0, y=0.0):
+    return CrossSection.circle(d / 2, SEG).translate(P(x, y))
+
+def key_shape(form, extra=0.0):
+    if form == "round":
+        return CrossSection.circle((ROUND_D + TOL["round"] + extra) / 2, SEG)
+    if form == "dpad":
+        return CrossSection.circle((DPAD_D + TOL["dpad"] + extra) / 2, SEG)
+    w = OBLONG_W + TOL["oblong"] + extra
+    h = OBLONG_H + TOL["oblong"] + extra
+    c = CrossSection.circle(w / 2, SEG)
+    off = h / 2 - w / 2
+    return (c.translate([0, off]) + c.translate([0, -off])).hull()
+
+# ------------------------------------------------------------
+def oberschale():
+    # Aussenkoerper mit gerundeter Vorderkante (Draufsicht ist konvex -> Huelle)
+    sl = []
+    n = 10
+    for i in range(n + 1):
+        t = math.pi / 2 * i / n
+        inset = EDGE_R - EDGE_R * math.sin(t)
+        z = EDGE_R - EDGE_R * math.cos(t)
+        sl.append((outline(inset), z))
+    sl.append((outline(0), TOP_H))
+    body = hull_slices(sl)
+
+    # Innenraum
+    body -= slab(outline(WALL), FRONT_T, TOP_H + 1)
+
+    # Steg an der Fuge (innen umlaufend)
+    lip = outline(WALL - LIP_W) - outline(WALL)
+    body += slab(lip, TOP_H, TOP_H + LIP_H)
+
+    # --- Display ---
+    mcy = MOD_Y + (MOD_L + 2 * MOD_CLR) / 2
+    pocket = rrect(MOD_W + 2 * MOD_CLR, MOD_L + 2 * MOD_CLR, MOD_R, 0, mcy)
+    frame = rrect(MOD_W + 2 * MOD_CLR + 2 * FRAME_T, MOD_L + 2 * MOD_CLR + 2 * FRAME_T,
+                  MOD_R + FRAME_T, 0, mcy) - pocket
+    body += slab(frame, FRONT_T, FRONT_T + FRAME_H) ^ slab(outline(WALL - 0.01), 0, TOP_H)
+    body -= slab(pocket, FRONT_T, TOP_H + 1)
+    win_w, win_l = MOD_W - 2 * LIP, MOD_L - 2 * LIP
+    win = Manifold.batch_hull([
+        slab(rrect(win_w + 2 * WIN_CHAMFER, win_l + 2 * WIN_CHAMFER, MOD_R + WIN_CHAMFER, 0, mcy), -1, 0),
+        slab(rrect(win_w, win_l, MOD_R, 0, mcy), WIN_CHAMFER, FRONT_T + 1),
+    ])
+    body -= win
+
+    # --- Schraubdome mit Muttertasche ---
+    hexr = NUT_AF / 2 / math.cos(math.pi / 6)
+    for x, y in POSTS:
+        post = slab(circle(POST_D, x, y), FRONT_T - 0.01, TOP_H)
+        body += post ^ slab(outline(0.5), 0, TOP_H)
+        body -= slab(circle(SCREW_D, x, y), SCREW_Z, TOP_H + 1)
+        nut = CrossSection.circle(hexr, 6).rotate(30).translate(P(x, y))
+        body -= slab(nut, TOP_H - NUT_H, TOP_H + 1)
+
+    # --- Tasten ---
+    for name, form, x, y in KEYS:
+        body -= slab(key_shape(form).translate(P(x, y)), -1, FRONT_T + 1)
+        body -= slab(key_shape(form, RELIEF_D).translate(P(x, y)), FRONT_T - RELIEF_H, FRONT_T + 1)
+
+    # --- IR-Streifen: Halter mit Auflage ---
+    y0, y1 = STRIP_Y
+    sy = (y0 + y1) / 2
+    for s in (-1, 1):
+        hx = s * (STRIP_W / 2 + 0.3 + HOLDER_W / 2)
+        body += slab(rrect(HOLDER_W, y1 - y0 + 2, 0.5, hx, sy), FRONT_T - 0.01, TOP_H)
+        lx = s * (STRIP_W / 2 + 0.3 - LEDGE_W / 2)
+        body += slab(rrect(LEDGE_W, y1 - y0, 0.3, lx, sy), FRONT_T - 0.01, STRIP_Z)
+    # Loecher in der Oberkante (Achse entlang y)
+    for x in IR_LED_X:
+        hole = Manifold.cylinder(WALL * 4, IR_LED_D / 2, IR_LED_D / 2, SEG)
+        body -= hole.rotate([90, 0, 0]).translate([x, WALL * 2, IR_Z])
+    rx = Manifold.cube([IR_RX_W, WALL * 4, IR_RX_H], center=True).translate([0, 0, IR_Z])
+    body -= rx
+
+    # --- USB-C unten mittig ---
+    usb = rrect(USB_W, USB_H, USB_H / 2 - 0.01).extrude(WALL * 4)
+    usb = usb.rotate([90, 0, 0]).translate([0, -CASE_L + WALL * 2, USB_Z])
+    body -= usb
+
+    return body
+
+if __name__ == "__main__":
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stl")
+    os.makedirs(out, exist_ok=True)
+    m = oberschale()
+    print("Volumen %.1f cm3, Gattung %d" % (m.volume() / 1000, m.genus()))
+    save_stl(m, os.path.join(out, "oberschale.stl"))
