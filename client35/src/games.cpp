@@ -1,27 +1,13 @@
 #include "games.h"
 
 #include <Arduino.h>
-#include <SPI.h>
 #include <SD.h>
 #include <lvgl.h>
 
 #include "launcher.h"
-#include "pins.h"
+#include "sdcard.h"
 
-// ------------------------------------------------------------
-// SD-Karte (SPI, eigener SPI-Bus, damit sie dem Display nicht dazwischenfunkt)
-// Spiele liegen im Ordner /games auf der Karte.
-// ------------------------------------------------------------
-static SPIClass sdSpi(HSPI);
-static bool     sdReady = false;
-
-static bool sd_mount() {
-  if (sdReady) return true;
-  sdSpi.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
-  sdReady = SD.begin(PIN_SD_CS, sdSpi, 20000000);
-  Serial.printf("[SD] %s\n", sdReady ? "Karte erkannt" : "Keine Karte / Fehler");
-  return sdReady;
-}
+// Spiele liegen im Ordner /games auf der SD-Karte.
 
 // Welche Dateien zeigen wir an?
 static const char* game_kind(const String& name) {
@@ -109,8 +95,7 @@ static void sd_scan() {
 }
 
 static void sd_refresh_event(lv_event_t*) {
-  sdReady = false;   // Karte koennte gewechselt worden sein
-  SD.end();
+  sd_remount();   // Karte koennte gewechselt worden sein
   sd_scan();
 }
 

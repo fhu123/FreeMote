@@ -31,6 +31,9 @@
 #define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_16
 
+// QR-Code fuer die Adresse des Webinterfaces
+#define LV_USE_QRCODE 1
+
 #define LV_USE_LOG 0
 #define LV_USE_PERF_MONITOR 0
 

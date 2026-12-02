@@ -9,6 +9,8 @@
 #include "ir.h"
 #include "protocol.h"
 #include "store.h"
+#include "web.h"
+#include "web_ui.h"
 #include "wifi_setup.h"
 
 // ------------------------------------------------------------
@@ -28,6 +30,7 @@
 static lv_obj_t* scrMain;
 static lv_obj_t* lblTime;
 static lv_obj_t* lblWifi;
+static lv_obj_t* lblWeb;
 static lv_obj_t* lblHub;
 static lv_obj_t* lblLast;
 static lv_obj_t* strip;   // Leiste mit Geraete-Kacheln
@@ -233,7 +236,7 @@ void ui_begin() {
   lv_label_set_text(lblTime, "--:--");
 
   lblHub = lv_label_create(scr);
-  lv_obj_align(lblHub, LV_ALIGN_TOP_RIGHT, -70, 11);
+  lv_obj_align(lblHub, LV_ALIGN_TOP_RIGHT, -126, 11);
   lv_label_set_text(lblHub, "");
 
   // WLAN-Symbol: antippen oeffnet die WLAN-Einrichtung
@@ -246,6 +249,17 @@ void ui_begin() {
                       LV_EVENT_CLICKED, nullptr);
   lblWifi = lv_label_create(wifiBtn);
   lv_obj_center(lblWifi);
+
+  // Web-Kachel: Webinterface ein/aus (Spiele hochladen, Codes sichern)
+  lv_obj_t* webBtn = lv_btn_create(scr);
+  lv_obj_set_size(webBtn, 58, 34);
+  lv_obj_align(webBtn, LV_ALIGN_TOP_RIGHT, -62, 4);
+  lv_obj_set_style_bg_color(webBtn, COL_BTN, 0);
+  lv_obj_set_style_shadow_width(webBtn, 0, 0);
+  lv_obj_add_event_cb(webBtn, [](lv_event_t*) { webui_open(); }, LV_EVENT_CLICKED, nullptr);
+  lblWeb = lv_label_create(webBtn);
+  lv_label_set_text(lblWeb, "WEB");
+  lv_obj_center(lblWeb);
 
   // --- Geraete-Kacheln (waagerecht wischbar) ---
   strip = lv_obj_create(scr);
@@ -304,6 +318,9 @@ void ui_update_status() {
   lv_label_set_text(lblWifi, LV_SYMBOL_WIFI);
   lv_obj_set_style_text_color(lblWifi,
       hub_wifi_ok() ? lv_color_hex(0x2ECC71) : lv_color_hex(0x7F8C8D), 0);
+
+  lv_obj_set_style_text_color(lblWeb,
+      web_active() ? lv_color_hex(0x2ECC71) : lv_color_hex(0x9AA5B1), 0);
 
   // Hinweis, wenn das WLAN laenger nicht klappt (z. B. neues Passwort)
   static bool hintShown = false;

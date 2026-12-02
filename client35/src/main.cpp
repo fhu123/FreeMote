@@ -9,7 +9,9 @@
 #include "hub_link.h"
 #include "ir.h"
 #include "store.h"
+#include "sdcard.h"
 #include "ui.h"
+#include "web.h"
 #include "wifi_setup.h"
 
 void setup() {
@@ -23,6 +25,7 @@ void setup() {
   }
 
   store_begin();                  // Geraete + IR-Codes aus dem Flash
+  if (sd_mount()) store_backup_sd();   // Kopie der Codes auf der SD-Karte
   ir_begin();
   bool hasWifi = hub_begin();
   ui_begin();
@@ -34,6 +37,7 @@ void setup() {
 
 void loop() {
   hub_loop();
+  web_loop();
   display_loop();
 
   static uint32_t lastStatus = 0;

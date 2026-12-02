@@ -38,3 +38,18 @@ int    store_code_count(uint8_t dev);
 void   store_generate_codes(uint8_t dev);
 
 uint32_t store_color(const String& hex);  // "#RRGGBB" -> 0xRRGGBB
+
+// --- Webinterface / Backup ---
+#define STORE_DEVICES_FILE "/devices.json"
+#define STORE_CODES_FILE   "/codes.json"
+
+// JSON-Datei uebernehmen. Erkannt werden:
+//   [ ... ]                          devices.json (Hub)  -> ersetzt die Geraete
+//   {"name":..,"codes":{"20":{..}}}  Geraete-Vorlage     -> neues Geraet mit Codes
+//   {"1_20":{..}, ...}               codes.json (Hub)    -> Codes ergaenzen/ueberschreiben
+// msg beschreibt das Ergebnis.
+bool store_import(JsonDocument& doc, String& msg);
+
+// Kopie von devices.json + codes.json nach /freemote/backup auf der SD-Karte.
+// Passiert automatisch nach jeder Aenderung, wenn eine Karte steckt.
+bool store_backup_sd();

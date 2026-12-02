@@ -9,6 +9,7 @@ Die zweite FreeMote-Fernbedienung für das Board **Guition JC3248W535C**: ESP32-
 - **Geräte-Kacheln** mit Name, Farbe und Typ (IR, HYBRID, BLE), im selben Format wie beim Hub (`devices.json`, `codes.json`).
 - **IR senden** über die LED an GPIO 9 und **IR anlernen** über den Empfänger an GPIO 15 (IRremoteESP8266). Unbekannte Protokolle speichert sie als Roh-Signal.
 - Spiele: NES-Emulator von der SD-Karte (siehe unten).
+- **Webinterface** (Kachel WEB): Spiele hochladen, Codes sichern und importieren.
 
 Bildschirm (Hochformat):
 
@@ -69,6 +70,28 @@ So funktioniert der Launcher: Der ESP32 kann Programme nicht direkt von der SD-K
 
 Hinweis zu den Spieldateien: Für Doom gibt es mit **Freedoom** eine freie WAD-Datei. ROMs von kommerziellen Spielen wie Donkey Kong darfst du nur von Modulen nutzen, die du selbst besitzt.
 
+## Webinterface
+
+Oben in der Statuszeile tippst du auf **WEB** und schaltest den Webserver ein. Die Fernbedienung zeigt die Adresse (z. B. `http://192.168.1.50/` oder `http://freemote.local/`) und einen QR-Code, den du mit dem Handy scannst. Das funktioniert nur im selben WLAN. Danach schaltest du den Webserver wieder aus, das spart Akku und Speicher. Nach einem Neustart ist er immer aus.
+
+Im Browser kannst du:
+
+- **Spiele hochladen:** Ordner `/games` (Emulatoren als `.bin`) oder `/games/nes` (NES-ROMs) wählen und die Dateien hineinziehen. Löschen geht auch.
+- **Geräte und Codes sichern:** `devices.json` und `codes.json` herunterladen.
+- **Importieren:**
+  - `devices.json` vom Hub ersetzt die Geräteliste.
+  - `codes.json` vom Hub ergänzt die Codes.
+  - Eine **Geräte-Vorlage** legt ein neues Gerät mit allen Codes an.
+- **Geräte löschen.**
+
+Die IR-Codes bleiben im internen Flash. Dadurch funktioniert die Fernbedienung auch ohne SD-Karte. Steckt eine Karte, legt sie nach jeder Änderung eine Kopie in `/freemote/backup/` ab.
+
+### Geräte-Vorlagen
+
+Im Ordner [`vorlagen`](vorlagen) liegen fertige Vorlagen zum Importieren:
+
+- **`tcl_google_tv.json`:** TCL-Fernseher mit Google TV. TCL nutzt das RCA-Protokoll, das die IR-Bibliothek nicht kennt. Deshalb stehen die Codes als Roh-Signal drin. Sie stammen aus der Flipper-IRDB (TCL 43S446). Klappt eine Taste nicht, lernst du sie einfach neu an. Erzeugt wird die Datei mit `python tools/make_tcl_template.py`.
+
 ## Flashen
 
 1. Öffne den Ordner `client35` in VS Code mit PlatformIO.
@@ -118,10 +141,9 @@ Diese Pins sind für die nächsten Schritte vorgesehen (siehe `include/pins.h`):
 ## Nächste Schritte
 
 1. Echte Tasten über den PCF8575 (Platine einer alten Fernbedienung als Matrix, mit Lern-Modus)
-2. Webinterface: Geräte und Codes bearbeiten, Backup und Import vom Hub (`codes.json`, `devices.json`), Dateien auf die SD-Karte hochladen
-3. Seitliche Touch-Pads, z. B. für die Lautstärke
-4. Hintergrundlicht dimmen und Akkuanzeige über GPIO 5
-5. Eigene kleine Spiele (Snake, Pong) und Spielstände für NES
+2. Seitliche Touch-Pads, z. B. für die Lautstärke
+3. Hintergrundlicht dimmen und Akkuanzeige über GPIO 5
+4. Eigene kleine Spiele (Snake, Pong) und Spielstände für NES
 
 ## Quellen
 
