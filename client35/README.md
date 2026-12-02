@@ -90,7 +90,7 @@ Die IR-Codes bleiben im internen Flash. Dadurch funktioniert die Fernbedienung a
 
 Im Ordner [`vorlagen`](vorlagen) liegen fertige Vorlagen zum Importieren:
 
-- **`tcl_google_tv.json`:** TCL-Fernseher mit Google TV. TCL nutzt das RCA-Protokoll, das die IR-Bibliothek nicht kennt. Deshalb stehen die Codes als Roh-Signal drin. Sie stammen aus der Flipper-IRDB (TCL 43S446). Klappt eine Taste nicht, lernst du sie einfach neu an. Erzeugt wird die Datei mit `python tools/make_tcl_template.py`.
+- **`tcl_google_tv.json`:** TCL-Fernseher mit Google TV. TCL nutzt das RCA-Protokoll, das die IR-Bibliothek nicht kennt. Deshalb stehen die Codes als Roh-Signal drin. Sie stammen aus der Flipper-IRDB (TCL 43S446, die Taste „Quelle“ aus TCL 40S615). Klappt eine Taste nicht, lernst du sie einfach neu an. Erzeugt wird die Datei mit `python tools/make_tcl_template.py`.
 
 ## Flashen
 

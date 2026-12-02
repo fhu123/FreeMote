@@ -31,6 +31,7 @@ CODES = {
     27: 0x37,   # Menue/Apps
     102: 0xF7,  # Netflix
     101: 0x83,  # Prime Video
+    105: 0xC5,  # Quelle/Input (aus TCL_40S615.ir, gleiche Adresse)
 }
 
 def rev8(b):

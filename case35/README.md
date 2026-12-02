@@ -37,19 +37,24 @@ Die Positionen in `KEYS` sind **aus einem Foto geschätzt**. Miss mit dem Messsc
 
 Ergebnis Toleranztest (steht in `make_parts.py` bei `TOL`): rund +0,4 mm, länglich +0,6 mm, Steuerkreuz +0,4 mm. An der Innenseite (letzte Druckschicht) ist jedes Loch auf 0,3 mm Tiefe 0,3 mm größer.
 
-Gehäuse 72 × 175 × 18 mm, alle Ecken und Kanten rund. Zwei Hälften:
+Gehäuse 72 × 175 mm, alle Ecken und Kanten rund. Dicke 18 mm am Display, 21,5 mm bei den Tasten (die Rückwand ist ein flacher Keil). Zwei Hälften:
 
 ### Oberschale (`stl/oberschale.stl`, aus `oberschale.py`)
 
 - **Drucken mit der Front nach unten**, ohne Stützen. Tiefe 13,5 mm, dazu 1,5 mm Steg an der Fuge.
 - **Display eingelassen:** Tasche 62,6 × 95,1 mm für das Modul (12 mm dick). Vorn greift ein 1,5 mm breiter Rand über das Modul, das Fenster hat außen eine Fase.
-- **Tasten:** Home, Menü, Power, Vol+, Vol−, Mute, Steuerkreuz, Zurück (B), Springen (A).
+- **Tasten:** Home, Menü, Power, Vol+, Vol−, Mute, Steuerkreuz, Zurück (B), Quelle (TCL) / Springen im Spiel. Alle Löcher liegen genau im 2,54-mm-Raster der Tasten-Platine (Bezug: Mitte OK-Taster).
+- **Tasten-Platine:** Lochraster 23 × 21 Löcher (58,4 × 53,3 mm) mit 13 Tastern 6 × 6. Sie liegt auf 3 Stützen, seitlich halten 2 Führungen, oben stoppt das Display-Modul, unten die zwei Schraubdome. Zum Schluss mit Heißkleber an den Stützen fixieren.
 - **IR an der Oberkante:** 2 Löcher Ø 5,3 für die TSAL6200 und in der Mitte ein Fenster 7 × 5,5 mm für den Empfänger. Alle liegen flach auf einem Lochraster-Streifen 40 × 10 mm. Der Streifen liegt auf 2 Haltern auf (9,5 mm über der Front), die Rückwand drückt ihn fest.
-- **USB-C:** Ausschnitt 9,4 × 3,6 mm mittig unten für eine Einbau-Verlängerung.
-- **Verschraubung:** 4 Dome mit Sechskant-Tasche für M3-Muttern (oben 2 neben dem IR-Streifen, unten 2 neben USB). Mutter eindrücken, mit einem Tropfen Sekundenkleber sichern. Schrauben: M3-Senkkopf 10–12 mm von hinten.
+- **USB-C:** sitzt jetzt mittig unten in der Rückwand (Einbau-Verlängerung, später Ladestation).
+- **Verschraubung:** 4 Dome mit Sechskant-Tasche für M3-Muttern (oben 2 neben dem IR-Streifen, unten 2 unter der Tasten-Platine). Mutter eindrücken, mit einem Tropfen Sekundenkleber sichern. Schrauben: M3-Senkkopf von hinten, Länge folgt mit der Rückwand.
+
+### Bestückungsplan Tasten-Platine (`lochraster_plan.svg`, aus `make_lochraster_plan.py`)
+
+A4-Blatt 1:1 mit Taster- und Lötseite, Schnittkante und einer Tabelle, in welche Löcher (Spalte/Reihe) die Beinchen jedes Tasters kommen. **Mit 100 % drucken** und den 50-mm-Balken nachmessen. Die Taster-Beinchen mit 3 Löchern Abstand zeigen nach oben/unten.
 
 ### Rückwand
 
-Folgt: flach, 4,5 mm, Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für LiPo 503450 hinter den Tasten, Ein/Aus-Schalter links oben, Lautsprecher Ø 12.
+Folgt: Keil (unten dicker), Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für LiPo 503450 hinter den Tasten, USB-C mittig unten, Ein/Aus-Schalter links oben, Piezo Ø 12.
 
 Vorschaubild neu erzeugen: `python render_preview.py stl/oberschale.stl stl/oberschale_vorschau.png` (braucht matplotlib).

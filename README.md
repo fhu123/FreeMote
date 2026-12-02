@@ -114,6 +114,7 @@ The client sends `deviceId + command` to the hub over UDP port `4210`. The hub l
 | 102 | Netflix | screen | Netflix |
 | 103 | Waipu (screen) | screen | Apps |
 | 104 | Amazon Music | — | Amazon Music |
+| 105 | Input / source (client35) | key | — (IR only) |
 | 100+ | Custom buttons | — | — (IR only) |
 
 IR codes are stored as `"<deviceId>_<command>"`, for example `"1_20"` is Power for device 1.

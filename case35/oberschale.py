@@ -38,22 +38,45 @@ WIN_CHAMFER = 1.0   # Fase am Fenster (aussen)
 FRAME_T  = 1.2      # Fuehrungsrahmen um das Modul
 FRAME_H  = 6.0
 
-# --- Tasten (x, y von Oberkante) ----------------------------
-KEYS = [
-    ("home",   "round",  -8.0, 120.0),
-    ("menu",   "round",   8.0, 120.0),
-    ("power",  "round", -26.0, 126.0),
-    ("vol_up", "oblong",-26.0, 138.0),
-    ("vol_dn", "oblong",-26.0, 150.0),
-    ("mute",   "round", -26.0, 162.0),
-    ("dpad",   "dpad",    0.0, 146.0),
-    ("back",   "round",  26.0, 136.0),
-    ("jump",   "round",  26.0, 154.0),
+# --- Tasten: alle im 2,54-mm-Raster der Lochraster-Platine --
+# Bezugspunkt ist die Mitte des OK-Tasters (Mitte Steuerkreuz).
+PITCH  = 2.54
+DPAD_Y = 146.0 - PITCH          # Mitte Steuerkreuz (von der Oberkante)
+# name, form, Loecher nach rechts, Loecher nach unten
+KEY_GRID = [
+    ("home",   "round",   -3, -10),
+    ("menu",   "round",    3, -10),
+    ("power",  "round",  -10,  -8),
+    ("vol_up", "oblong", -10,  -3),
+    ("vol_dn", "oblong", -10,   2),
+    ("mute",   "round",  -10,   7),
+    ("dpad",   "dpad",     0,   0),
+    ("back",   "round",   10,  -4),
+    ("input",  "round",   10,   3),   # Quelle (TCL) / Springen im Spiel
 ]
+KEYS = [(n, f, gx * PITCH, DPAD_Y + gy * PITCH) for n, f, gx, gy in KEY_GRID]
+
+# --- Lochraster-Platine mit den Tastern ---------------------
+# Taster 6x6: Beinchen mit 3 Loechern Abstand zeigen nach oben/unten,
+# mit 2 Loechern Abstand nach links/rechts. Dann liegt die Taster-Mitte
+# waagerecht auf einer Lochspalte und senkrecht zwischen zwei Lochreihen.
+BOARD_COLS  = 23                # Loecher quer (Spalte 12 = Mitte)
+BOARD_ROWS  = 21                # Loecher hoch
+BOARD_LEFT  = -(11 * PITCH + PITCH / 2)        # Kante links (rel. Mitte)
+BOARD_TOP   = -(11.5 * PITCH + PITCH / 2)      # Kante oben
+BOARD_W     = BOARD_COLS * PITCH
+BOARD_H     = BOARD_ROWS * PITCH
+BOARD_Z     = 11.8              # Bauteilseite der Platine hinter der Front
+BOARD_CLR   = 0.3               # Spiel an den Fuehrungen
+PILLARS     = [(0, -8), (-6, 7), (6, 7)]       # Stuetzen (Loecher, Loecher)
+PILLAR_D    = 5.0
+PILLAR_HOLE = 1.7               # optional M2 selbstschneidend
+GUIDE_T     = 1.2               # Eck-Fuehrungen oben
+GUIDE_LEG   = 6.0               # oben stoppt das Display-Modul die Platine
 
 # --- Verschraubung (M3 + Sechskantmutter) -------------------
-POSTS    = [(-28.5, 8.0), (28.5, 8.0), (-14.0, 169.0), (14.0, 169.0)]
-POST_D   = 9.0
+POSTS    = [(-28.5, 8.0), (28.5, 8.0), (-14.0, 171.0), (14.0, 171.0)]
+POST_D   = 8.6
 SCREW_D  = 3.2
 SCREW_Z  = 4.0      # Bohrung endet hier (nicht durch die Front)
 NUT_AF   = 5.8      # Schluesselweite Tasche (Mutter 5,5)
@@ -70,9 +93,7 @@ STRIP_Z   = 9.5     # Streifen liegt auf dieser Hoehe auf
 HOLDER_W  = 3.2     # Halter neben dem Streifen
 LEDGE_W   = 1.8     # Auflage unter dem Streifenrand
 
-# --- USB-C unten mittig -------------------------------------
-USB_W, USB_H = 9.4, 3.6
-USB_Z     = 9.0
+# USB-C sitzt jetzt in der Rueckwand (dort ist hinter der Platine Platz).
 
 # ------------------------------------------------------------
 def P(x, y):
@@ -150,8 +171,8 @@ def oberschale():
         post = slab(circle(POST_D, x, y), FRONT_T - 0.01, TOP_H)
         body += post ^ slab(outline(0.5), 0, TOP_H)
         body -= slab(circle(SCREW_D, x, y), SCREW_Z, TOP_H + 1)
-        nut = CrossSection.circle(hexr, 6).rotate(30).translate(P(x, y))
-        body -= slab(nut, TOP_H - NUT_H, TOP_H + 1)
+        nut = CrossSection.circle(hexr, 6).translate(P(x, y))   # Flanken zur Wand
+        body -= slab(nut, TOP_H - NUT_H, TOP_H + LIP_H + 1)   # Steg dort ausgespart
 
     # --- Tasten ---
     for name, form, x, y in KEYS:
@@ -164,8 +185,8 @@ def oberschale():
     for s in (-1, 1):
         hx = s * (STRIP_W / 2 + 0.3 + HOLDER_W / 2)
         body += slab(rrect(HOLDER_W, y1 - y0 + 2, 0.5, hx, sy), FRONT_T - 0.01, TOP_H)
-        lx = s * (STRIP_W / 2 + 0.3 - LEDGE_W / 2)
-        body += slab(rrect(LEDGE_W, y1 - y0, 0.3, lx, sy), FRONT_T - 0.01, STRIP_Z)
+        lx = s * (STRIP_W / 2 + 0.3 - LEDGE_W / 2 + 0.4)   # 0.8 in den Halter hinein
+        body += slab(rrect(LEDGE_W + 0.8, y1 - y0, 0.3, lx, sy), FRONT_T - 0.01, STRIP_Z)
     # Loecher in der Oberkante (Achse entlang y)
     for x in IR_LED_X:
         hole = Manifold.cylinder(WALL * 4, IR_LED_D / 2, IR_LED_D / 2, SEG)
@@ -173,10 +194,21 @@ def oberschale():
     rx = Manifold.cube([IR_RX_W, WALL * 4, IR_RX_H], center=True).translate([0, 0, IR_Z])
     body -= rx
 
-    # --- USB-C unten mittig ---
-    usb = rrect(USB_W, USB_H, USB_H / 2 - 0.01).extrude(WALL * 4)
-    usb = usb.rotate([90, 0, 0]).translate([0, -CASE_L + WALL * 2, USB_Z])
-    body -= usb
+    # --- Lochraster-Platine: 3 Stuetzen + seitliche Fuehrungen oben ---
+    # Unten stoppen die M3-Dome die Platine, oben das Display-Modul.
+    for gx, gy in PILLARS:
+        x, y = gx * PITCH, DPAD_Y + gy * PITCH
+        body += slab(circle(PILLAR_D, x, y), FRONT_T - 0.01, BOARD_Z)
+        body -= slab(circle(PILLAR_HOLE, x, y), BOARD_Z - 6, BOARD_Z + 1)
+    top = DPAD_Y + BOARD_TOP - BOARD_CLR
+    for s_ in (-1, 1):
+        xe = s_ * (BOARD_W / 2 + BOARD_CLR)            # Aussenkante der Platine
+        # senkrechter Schenkel neben der Platine (nicht in die Modul-Tasche)
+        y0 = max(top, MOD_Y + MOD_L + 2 * MOD_CLR + 0.4)
+        y1 = top + GUIDE_LEG
+        body += slab(rrect(GUIDE_T, y1 - y0, 0.3, xe + s_ * GUIDE_T / 2, (y0 + y1) / 2),
+                     FRONT_T - 0.01, BOARD_Z + 1.5)
+
 
     return body
 

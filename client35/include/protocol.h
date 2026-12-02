@@ -57,4 +57,5 @@ enum : uint16_t {
   CMD_MUTE      = 100,
   CMD_PRIME     = 101,
   CMD_NETFLIX   = 102,
+  CMD_INPUT     = 105,  // Quelle / Eingang (HDMI umschalten)
 };

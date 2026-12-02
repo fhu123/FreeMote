@@ -11,6 +11,7 @@ struct KeyDef {
 static const KeyDef KEYS[] = {
     {CMD_POWER,    "Power"},
     {CMD_MUTE,     "Mute"},
+    {CMD_INPUT,    "Quelle (HDMI)"},
     {CMD_VOL_UP,   "Vol +"},
     {CMD_VOL_DOWN, "Vol -"},
     {CMD_NEXT,     "CH +"},
