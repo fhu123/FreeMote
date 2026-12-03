@@ -66,9 +66,10 @@ BOARD_LEFT  = -(12 * PITCH + PITCH / 2)        # Kante links (rel. Mitte)
 BOARD_TOP   = -(12.5 * PITCH + PITCH / 2)      # Kante oben
 BOARD_W     = BOARD_COLS * PITCH
 BOARD_H     = BOARD_ROWS * PITCH
-BOARD_Z     = 11.8              # Bauteilseite der Platine hinter der Front
+PILLAR_H    = 5.0               # Bolzenhoehe ueber der Front-Innenseite
+BOARD_Z     = 2.0 + PILLAR_H    # Bauteilseite der Platine (FRONT_T + Bolzen)
 BOARD_CLR   = 0.3               # Spiel an den Fuehrungen
-PILLARS     = [(0, -8), (-6, 7), (6, 7)]       # Stuetzen (Loecher, Loecher)
+PILLARS     = [(-6, -6), (6, -6), (-6, 7), (6, 7)]   # 4 Bolzen (Loecher, Loecher)
 PILLAR_D    = 5.0
 PILLAR_HOLE = 1.7               # optional M2 selbstschneidend
 GUIDE_T     = 1.2               # federnde Stege links/rechts (frei vor der Wand)
@@ -162,6 +163,9 @@ def oberschale():
     frame = rrect(MOD_W + 2 * MOD_CLR + 2 * FRAME_T, MOD_L + 2 * MOD_CLR + 2 * FRAME_T,
                   MOD_R + FRAME_T, 0, mcy) - pocket
     body += slab(frame, FRONT_T, FRONT_T + FRAME_H) ^ slab(outline(WALL - 0.01), 0, TOP_H)
+    # Rahmen unten auf Platinenhoehe kuerzen, damit die Platine bis ans Modul reicht
+    btop = DPAD_Y + BOARD_TOP - BOARD_CLR
+    body -= slab(rrect(BOARD_W + 2 * BOARD_CLR, 4.0, 0.01, 0, btop + 2.0), BOARD_Z - 0.3, TOP_H + 1)
     body -= slab(pocket, FRONT_T, TOP_H + 1)
     win_w, win_l = MOD_W - 2 * LIP, MOD_L - 2 * LIP
     win = Manifold.batch_hull([
@@ -211,7 +215,7 @@ def oberschale():
     for gx, gy in PILLARS:
         x, y = gx * PITCH, DPAD_Y + gy * PITCH
         body += slab(circle(PILLAR_D, x, y), FRONT_T - 0.01, BOARD_Z)
-        body -= slab(circle(PILLAR_HOLE, x, y), BOARD_Z - 6, BOARD_Z + 1)
+        body -= slab(circle(PILLAR_HOLE, x, y), FRONT_T + 1.0, BOARD_Z + 1)
     # Federnde Stege links/rechts mit Rastnase: Platine von hinten
     # eindruecken, sie klickt hinter der Nase ein.
     xe = BOARD_W / 2 + BOARD_CLR                       # Platinen-Kante

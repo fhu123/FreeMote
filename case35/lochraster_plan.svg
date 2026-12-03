@@ -593,8 +593,10 @@
 <text x="30.30" y="87.73" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">15</text>
 <text x="30.30" y="100.43" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">20</text>
 <text x="30.30" y="108.05" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">23</text>
-<circle cx="64.25" cy="62.70" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
-<text x="64.25" y="63.50" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
+<circle cx="49.01" cy="67.78" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
+<text x="49.01" y="68.58" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
+<circle cx="79.49" cy="67.78" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
+<text x="79.49" y="68.58" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
 <circle cx="49.01" cy="100.80" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
 <text x="49.01" y="101.60" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
 <circle cx="79.49" cy="100.80" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
@@ -1280,8 +1282,10 @@
 <text x="179.70" y="87.73" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">15</text>
 <text x="179.70" y="100.43" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">20</text>
 <text x="179.70" y="108.05" font-family="Arial, sans-serif" font-size="2.2" text-anchor="middle" fill="#555">23</text>
-<circle cx="145.75" cy="62.70" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
-<text x="145.75" y="63.50" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
+<circle cx="160.99" cy="67.78" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
+<text x="160.99" y="68.58" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
+<circle cx="130.51" cy="67.78" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
+<text x="130.51" y="68.58" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
 <circle cx="160.99" cy="100.80" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
 <text x="160.99" y="101.60" font-family="Arial, sans-serif" font-size="1.9" font-weight="bold" text-anchor="middle" fill="#a33">Stuetze</text>
 <circle cx="130.51" cy="100.80" r="2.5" fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"/>
