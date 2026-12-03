@@ -9,7 +9,7 @@ anpassen"), dann mit dem 50-mm-Balken nachmessen.
 import os
 
 from oberschale import (PITCH, KEY_GRID, PILLARS, BOARD_COLS, BOARD_ROWS,
-                        BOARD_W, BOARD_H)
+                        BOARD_W, BOARD_H, BOARD_LEFT, BOARD_TOP)
 
 # Pfeil-Taster des Steuerkreuzes: 5 Loecher (12,7 mm) um die OK-Mitte
 DPAD_SWITCHES = [
@@ -53,8 +53,8 @@ STYLE = {
 }
 
 SW = 6.0          # Taster 6x6
-C0 = (BOARD_COLS - 1) // 2      # Spalte der OK-Mitte (0-basiert) = 11
-R0 = (BOARD_ROWS - 1) / 2 + 1.5  # Reihe der OK-Mitte (liegt zwischen 2 Reihen)
+C0 = round(-BOARD_LEFT / PITCH - 0.5)   # Spalte der OK-Mitte (0-basiert)
+R0 = -BOARD_TOP / PITCH - 0.5          # Reihe der OK-Mitte (liegt zwischen 2 Reihen)
 
 
 def switches():
@@ -93,11 +93,11 @@ def board_svg(ox, oy, mirror, title):
     # Nummern (jede 5. und die Mitte)
     for c in range(BOARD_COLS):
         n = c + 1
-        if n in (1, 5, 10, 12, 15, 20, 23):
+        if n in (1, 5, 10, C0 + 1, 15, 20, BOARD_COLS):
             s.append(f'<text x="{X(c):.2f}" y="{oy - 1.6:.2f}" class="n">{n}</text>')
     for r in range(BOARD_ROWS):
         n = r + 1
-        if n in (1, 5, 10, 15, 20, 21):
+        if n in (1, 5, 10, 15, 20, BOARD_ROWS):
             xx = ox - 2.2 if not mirror else ox + BOARD_W + 2.2
             s.append(f'<text x="{xx:.2f}" y="{Y(r) + 0.9:.2f}" class="n">{n}</text>')
     # Stuetzen (liegen auf der Tasterseite an)
@@ -133,7 +133,7 @@ def svg():
          f'= {BOARD_W:.1f} x {BOARD_H:.1f} mm. Rot gestrichelt = Schnittkante '
          f'(mitten zwischen den Loechern).</text>',
          '<text x="15" y="29" class="p">Mit 100 % drucken, dann den 50-mm-Balken unten '
-         'nachmessen. Spalte 12 = Mitte (OK).</text>',
+         f'nachmessen. Spalte {C0 + 1} = Mitte (OK).</text>',
          board_svg(ox1, oy, False, "Tasterseite (zeigt zur Front)"),
          board_svg(ox2, oy, True, "Loetseite (gespiegelt)")]
 
@@ -165,10 +165,9 @@ def svg():
         "nach links/rechts.",
         "Blaue Kreise: hier liegt die Platine auf den Stuetzen der Oberschale - "
         "dort nichts aufloeten.",
-        "Oben haelt das Display-Modul die Platine, unten die zwei Schraubdome, "
-        "seitlich die Fuehrungen.",
-        "Zum Schluss mit Heisskleber an den Stuetzen fixieren (optional M2-Schraube "
-        "durch die Stuetze).",
+        "Oben stoesst die Platine ans Display-Modul. Links und rechts klickt sie hinter "
+        "4 Rastnasen ein.",
+        "Kein Kleber noetig. Zum Herausnehmen die Stege leicht nach aussen druecken.",
     ]:
         s.append(f'<text x="15" y="{y}" class="p">{line}</text>')
         y += 5

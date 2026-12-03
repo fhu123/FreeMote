@@ -19,7 +19,7 @@ SEG = 96
 
 # --- Gehaeuse ------------------------------------------------
 CASE_W   = 72.0     # Breite
-CASE_L   = 175.0    # Laenge
+CASE_L   = 180.0    # Laenge (v3: +5 mm, damit unten die Schraubdome frei liegen)
 CASE_R   = 10.0     # Eckradius (Draufsicht)
 TOP_H    = 13.5     # Tiefe der Oberschale (bis zur Trennfuge)
 EDGE_R   = 3.0      # Rundung der Vorderkante
@@ -41,7 +41,7 @@ FRAME_H  = 6.0
 # --- Tasten: alle im 2,54-mm-Raster der Lochraster-Platine --
 # Bezugspunkt ist die Mitte des OK-Tasters (Mitte Steuerkreuz).
 PITCH  = 2.54
-DPAD_Y = 146.0 - PITCH          # Mitte Steuerkreuz (von der Oberkante)
+DPAD_Y = 146.0 - PITCH + 2.0    # Mitte Steuerkreuz (v3: 2 mm tiefer)
 # name, form, Loecher nach rechts, Loecher nach unten
 KEY_GRID = [
     ("home",   "round",   -3, -10),
@@ -60,10 +60,10 @@ KEYS = [(n, f, gx * PITCH, DPAD_Y + gy * PITCH) for n, f, gx, gy in KEY_GRID]
 # Taster 6x6: Beinchen mit 3 Loechern Abstand zeigen nach oben/unten,
 # mit 2 Loechern Abstand nach links/rechts. Dann liegt die Taster-Mitte
 # waagerecht auf einer Lochspalte und senkrecht zwischen zwei Lochreihen.
-BOARD_COLS  = 23                # Loecher quer (Spalte 12 = Mitte)
-BOARD_ROWS  = 21                # Loecher hoch
-BOARD_LEFT  = -(11 * PITCH + PITCH / 2)        # Kante links (rel. Mitte)
-BOARD_TOP   = -(11.5 * PITCH + PITCH / 2)      # Kante oben
+BOARD_COLS  = 25                # Loecher quer (Spalte 13 = Mitte)
+BOARD_ROWS  = 23                # Loecher hoch
+BOARD_LEFT  = -(12 * PITCH + PITCH / 2)        # Kante links (rel. Mitte)
+BOARD_TOP   = -(12.5 * PITCH + PITCH / 2)      # Kante oben
 BOARD_W     = BOARD_COLS * PITCH
 BOARD_H     = BOARD_ROWS * PITCH
 BOARD_Z     = 11.8              # Bauteilseite der Platine hinter der Front
@@ -71,11 +71,14 @@ BOARD_CLR   = 0.3               # Spiel an den Fuehrungen
 PILLARS     = [(0, -8), (-6, 7), (6, 7)]       # Stuetzen (Loecher, Loecher)
 PILLAR_D    = 5.0
 PILLAR_HOLE = 1.7               # optional M2 selbstschneidend
-GUIDE_T     = 1.2               # Eck-Fuehrungen oben
-GUIDE_LEG   = 6.0               # oben stoppt das Display-Modul die Platine
+GUIDE_T     = 1.2               # federnde Stege links/rechts (frei vor der Wand)
+GUIDE_LEN   = 7.0
+GUIDE_Y     = [117.5, 160.0]    # Mitte der Stege (oben, unten)
+SNAP        = 0.4               # Rastnase ueber der Platine
+BOARD_T     = 1.0               # Dicke Lochraster
 
 # --- Verschraubung (M3 + Sechskantmutter) -------------------
-POSTS    = [(-28.5, 8.0), (28.5, 8.0), (-14.0, 171.0), (14.0, 171.0)]
+POSTS    = [(-28.5, 8.0, 8.6), (28.5, 8.0, 8.6), (-14.0, 175.5, 8.0), (14.0, 175.5, 8.0)]
 POST_D   = 8.6
 SCREW_D  = 3.2
 SCREW_Z  = 4.0      # Bohrung endet hier (nicht durch die Front)
@@ -86,6 +89,8 @@ NUT_H    = 2.6
 IR_LED_X  = [-14.0, 14.0]
 IR_LED_D  = 5.3     # Loch fuer TSAL6200 (5 mm)
 IR_RX_W, IR_RX_H = 7.0, 5.5   # Fenster fuer den Empfaenger
+RX_BODY   = 7.5     # Breite Empfaenger-Gehaeuse (klemmt zwischen 2 Backen)
+RX_JAW_T, RX_JAW_L = 1.2, 5.0
 IR_Z      = 7.0     # Hoehe der Lochmitte ueber der Front
 STRIP_W   = 40.0    # Lochraster-Streifen
 STRIP_Y   = (6.0, 16.0)
@@ -167,8 +172,8 @@ def oberschale():
 
     # --- Schraubdome mit Muttertasche ---
     hexr = NUT_AF / 2 / math.cos(math.pi / 6)
-    for x, y in POSTS:
-        post = slab(circle(POST_D, x, y), FRONT_T - 0.01, TOP_H)
+    for x, y, d in POSTS:
+        post = slab(circle(d, x, y), FRONT_T - 0.01, TOP_H)
         body += post ^ slab(outline(0.5), 0, TOP_H)
         body -= slab(circle(SCREW_D, x, y), SCREW_Z, TOP_H + 1)
         nut = CrossSection.circle(hexr, 6).translate(P(x, y))   # Flanken zur Wand
@@ -193,6 +198,13 @@ def oberschale():
         body -= hole.rotate([90, 0, 0]).translate([x, WALL * 2, IR_Z])
     rx = Manifold.cube([IR_RX_W, WALL * 4, IR_RX_H], center=True).translate([0, 0, IR_Z])
     body -= rx
+    # Klemmbacken fuer den Empfaenger (0,1 mm Uebermass, oben angeschraegt)
+    gap = RX_BODY - 0.1
+    for s_ in (-1, 1):
+        cx = s_ * (gap / 2 + RX_JAW_T / 2)
+        jaw = slab(rrect(RX_JAW_T, RX_JAW_L, 0.3, cx, WALL + RX_JAW_L / 2 - 0.01),
+                   FRONT_T - 0.01, STRIP_Z - 0.3)
+        body += jaw
 
     # --- Lochraster-Platine: 3 Stuetzen + seitliche Fuehrungen oben ---
     # Unten stoppen die M3-Dome die Platine, oben das Display-Modul.
@@ -200,15 +212,23 @@ def oberschale():
         x, y = gx * PITCH, DPAD_Y + gy * PITCH
         body += slab(circle(PILLAR_D, x, y), FRONT_T - 0.01, BOARD_Z)
         body -= slab(circle(PILLAR_HOLE, x, y), BOARD_Z - 6, BOARD_Z + 1)
-    top = DPAD_Y + BOARD_TOP - BOARD_CLR
+    # Federnde Stege links/rechts mit Rastnase: Platine von hinten
+    # eindruecken, sie klickt hinter der Nase ein.
+    xe = BOARD_W / 2 + BOARD_CLR                       # Platinen-Kante
+    zb = BOARD_Z + BOARD_T                             # Rueckseite Platine
     for s_ in (-1, 1):
-        xe = s_ * (BOARD_W / 2 + BOARD_CLR)            # Aussenkante der Platine
-        # senkrechter Schenkel neben der Platine (nicht in die Modul-Tasche)
-        y0 = max(top, MOD_Y + MOD_L + 2 * MOD_CLR + 0.4)
-        y1 = top + GUIDE_LEG
-        body += slab(rrect(GUIDE_T, y1 - y0, 0.3, xe + s_ * GUIDE_T / 2, (y0 + y1) / 2),
-                     FRONT_T - 0.01, BOARD_Z + 1.5)
-
+        for gy in GUIDE_Y:
+            g = slab(rrect(GUIDE_T, GUIDE_LEN, 0.3, s_ * (xe + GUIDE_T / 2), gy),
+                     FRONT_T - 0.01, TOP_H)
+            # Nase: Dreieck-Profil, unten waagerecht (haelt), oben schraeg
+            prof = CrossSection([[(0, zb + 0.1), (SNAP, zb + 0.1), (0, TOP_H)]])
+            nose = prof.extrude(GUIDE_LEN - 1).rotate([90, 0, 0])
+            nose = nose.translate([0, (GUIDE_LEN - 1) / 2, 0])
+            if s_ < 0:
+                nose = nose.mirror([1, 0, 0])
+            # Modell-x ist gespiegelt: Steg bei Plan-x = s_*xe liegt bei -s_*xe
+            nose = nose.translate([-s_ * xe + (0.01 if s_ < 0 else -0.01), -gy, 0])
+            body += g + nose
 
     return body
 

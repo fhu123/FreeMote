@@ -15,6 +15,6 @@ for i,(el,az,t) in enumerate(views):
     sh=np.clip(np.abs(nor@light),0.15,1)
     col=np.c_[0.95*sh,0.55*sh,0.2*sh,np.ones_like(sh)]
     ax.add_collection3d(Poly3DCollection(tri,facecolors=col,edgecolor='none'))
-    ax.set_xlim(-38,38);ax.set_ylim(-176,1);ax.set_zlim(-3,18)
-    ax.set_box_aspect((76,177,21),zoom=1.0);ax.view_init(el,az);ax.set_axis_off();ax.set_title(t)
+    ax.set_xlim(-38,38);ax.set_ylim(-181,1);ax.set_zlim(-3,18)
+    ax.set_box_aspect((76,182,21),zoom=1.0);ax.view_init(el,az);ax.set_axis_off();ax.set_title(t)
 plt.tight_layout();plt.savefig(sys.argv[2],dpi=110,bbox_inches="tight")

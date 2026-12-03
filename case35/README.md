@@ -37,17 +37,17 @@ Die Positionen in `KEYS` sind **aus einem Foto geschätzt**. Miss mit dem Messsc
 
 Ergebnis Toleranztest (steht in `make_parts.py` bei `TOL`): rund +0,4 mm, länglich +0,6 mm, Steuerkreuz +0,4 mm. An der Innenseite (letzte Druckschicht) ist jedes Loch auf 0,3 mm Tiefe 0,3 mm größer.
 
-Gehäuse 72 × 175 mm, alle Ecken und Kanten rund. Dicke 18 mm am Display, 21,5 mm bei den Tasten (die Rückwand ist ein flacher Keil). Zwei Hälften:
+Gehäuse 72 × 180 mm, alle Ecken und Kanten rund. Dicke 18 mm am Display, 21,5 mm bei den Tasten (die Rückwand ist ein flacher Keil). Zwei Hälften:
 
 ### Oberschale (`stl/oberschale.stl`, aus `oberschale.py`)
 
 - **Drucken mit der Front nach unten**, ohne Stützen. Tiefe 13,5 mm, dazu 1,5 mm Steg an der Fuge.
 - **Display eingelassen:** Tasche 62,6 × 95,1 mm für das Modul (12 mm dick). Vorn greift ein 1,5 mm breiter Rand über das Modul, das Fenster hat außen eine Fase.
 - **Tasten:** Home, Menü, Power, Vol+, Vol−, Mute, Steuerkreuz, Zurück (B), Quelle (TCL) / Springen im Spiel. Alle Löcher liegen genau im 2,54-mm-Raster der Tasten-Platine (Bezug: Mitte OK-Taster).
-- **Tasten-Platine:** Lochraster 23 × 21 Löcher (58,4 × 53,3 mm) mit 13 Tastern 6 × 6. Sie liegt auf 3 Stützen, seitlich halten 2 Führungen, oben stoppt das Display-Modul, unten die zwei Schraubdome. Zum Schluss mit Heißkleber an den Stützen fixieren.
-- **IR an der Oberkante:** 2 Löcher Ø 5,3 für die TSAL6200 und in der Mitte ein Fenster 7 × 5,5 mm für den Empfänger. Alle liegen flach auf einem Lochraster-Streifen 40 × 10 mm. Der Streifen liegt auf 2 Haltern auf (9,5 mm über der Front), die Rückwand drückt ihn fest.
+- **Tasten-Platine:** Lochraster 25 × 23 Löcher (63,5 × 58,4 mm), einfach rechteckig zugeschnitten, mit 13 Tastern 6 × 6. Sie liegt auf 3 Stützen, oben stößt sie ans Display-Modul. Links und rechts klickt sie hinter 4 Rastnasen an federnden Stegen ein, Kleber ist nicht nötig.
+- **IR an der Oberkante:** 2 Löcher Ø 5,3 für die TSAL6200 und in der Mitte ein Fenster 7 × 5,5 mm für den Empfänger. Dahinter klemmen 2 Backen (7,4 mm Abstand) das 7,5 mm breite Empfänger-Gehäuse fest. Alle liegen flach auf einem Lochraster-Streifen 40 × 10 mm. Der Streifen liegt auf 2 Haltern auf (9,5 mm über der Front), die Rückwand drückt ihn fest.
 - **USB-C:** sitzt jetzt mittig unten in der Rückwand (Einbau-Verlängerung, später Ladestation).
-- **Verschraubung:** 4 Dome mit Sechskant-Tasche für M3-Muttern (oben 2 neben dem IR-Streifen, unten 2 unter der Tasten-Platine). Mutter eindrücken, mit einem Tropfen Sekundenkleber sichern. Schrauben: M3-Senkkopf von hinten, Länge folgt mit der Rückwand.
+- **Verschraubung:** 4 Dome mit Sechskant-Tasche für M3-Muttern (oben 2 neben dem IR-Streifen, unten 2 ganz am Rand unter der Tasten-Platine). Mutter eindrücken, mit einem Tropfen Sekundenkleber sichern. Schrauben: M3-Senkkopf von hinten, Länge folgt mit der Rückwand.
 
 ### Bestückungsplan Tasten-Platine (`lochraster_plan.svg`, aus `make_lochraster_plan.py`)
 
@@ -55,6 +55,6 @@ A4-Blatt 1:1 mit Taster- und Lötseite, Schnittkante und einer Tabelle, in welch
 
 ### Rückwand
 
-Folgt: Keil (unten dicker), Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für LiPo 503450 hinter den Tasten, USB-C mittig unten, Ein/Aus-Schalter links oben, Piezo Ø 12.
+Folgt: Keil (unten dicker), Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für einen flachen LiPo hinter den Tasten (bis 5 × 50 × 50 mm, z. B. 505050), USB-C mittig unten, Ein/Aus-Schalter links oben, Piezo Ø 12.
 
 Vorschaubild neu erzeugen: `python render_preview.py stl/oberschale.stl stl/oberschale_vorschau.png` (braucht matplotlib).
