@@ -9,7 +9,8 @@ anpassen"), dann mit dem 50-mm-Balken nachmessen.
 import os
 
 from oberschale import (PITCH, KEY_GRID, PILLARS, BOARD_COLS, BOARD_ROWS,
-                        BOARD_W, BOARD_H, BOARD_LEFT, BOARD_TOP)
+                        BOARD_W, BOARD_H, BOARD_LEFT, BOARD_TOP,
+                        NOTCH_COLS, NOTCH_ROWS)
 
 # Pfeil-Taster des Steuerkreuzes: 5 Loecher (12,7 mm) um die OK-Mitte
 DPAD_SWITCHES = [
@@ -49,6 +50,7 @@ STYLE = {
     "sw":   'fill="none" stroke="#222" stroke-width="0.3"',
     "act":  'fill="none" stroke="#222" stroke-width="0.2"',
     "leg":  'fill="#222"',
+    "notch": 'fill="white" stroke="#d00" stroke-width="0.35" stroke-dasharray="2 1"',
     "pil":  'fill="#cde" fill-opacity="0.8" stroke="#36a" stroke-width="0.25"',
 }
 
@@ -100,6 +102,12 @@ def board_svg(ox, oy, mirror, title):
         if n in (1, 5, 10, 15, 20, BOARD_ROWS):
             xx = ox - 2.2 if not mirror else ox + BOARD_W + 2.2
             s.append(f'<text x="{xx:.2f}" y="{Y(r) + 0.9:.2f}" class="n">{n}</text>')
+    # Aussparung fuer den Piezo (unten mittig)
+    xa, xb = sorted((X(C0 - NOTCH_COLS / 2), X(C0 + NOTCH_COLS / 2)))
+    ya = Y(BOARD_ROWS - NOTCH_ROWS - 0.5)
+    s.append(f'<rect x="{xa:.2f}" y="{ya:.2f}" width="{xb - xa:.2f}" '
+             f'height="{oy + BOARD_H - ya + 0.2:.2f}" class="notch"/>')
+    s.append(f'<text x="{(xa + xb) / 2:.2f}" y="{ya + 3.2:.2f}" class="t">Piezo</text>')
     # Stuetzen (liegen auf der Tasterseite an)
     for gx, gy in PILLARS:
         cx, cy = X(C0 + gx), Y(R0 + gy)
@@ -168,6 +176,8 @@ def svg():
         "Oben stoesst die Platine ans Display-Modul. Links und rechts klickt sie hinter "
         "4 Rastnasen ein.",
         "Kein Kleber noetig. Zum Herausnehmen die Stege leicht nach aussen druecken.",
+        f"Unten mittig die Aussparung fuer den Piezo aussaegen ({NOTCH_COLS} Spalten x "
+        f"{NOTCH_ROWS} Reihen).",
     ]:
         s.append(f'<text x="15" y="{y}" class="p">{line}</text>')
         y += 5

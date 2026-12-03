@@ -45,6 +45,7 @@ Gehäuse 72 × 180 mm, alle Ecken und Kanten rund. Dicke 18 mm am Display, 21,5 
 - **Display eingelassen:** Tasche 62,6 × 95,1 mm für das Modul (12 mm dick). Vorn greift ein 1,5 mm breiter Rand über das Modul, das Fenster hat außen eine Fase.
 - **Tasten:** Home, Menü, Power, Vol+, Vol−, Mute, Steuerkreuz, Zurück (B), Quelle (TCL) / Springen im Spiel. Alle Löcher liegen genau im 2,54-mm-Raster der Tasten-Platine (Bezug: Mitte OK-Taster).
 - **Tasten-Platine:** Lochraster 25 × 23 Löcher (63,5 × 58,4 mm), einfach rechteckig zugeschnitten, mit 13 Tastern 6 × 6. Sie liegt auf 4 Bolzen (5 mm hoch), oben stößt sie ans Display-Modul. Links und rechts klickt sie hinter 4 Rastnasen an federnden Stegen ein, Kleber ist nicht nötig.
+- **Piezo:** Ø 12 × 9 mm unten mittig zwischen den Schraubdomen in einem Ring auf der Front, Membran nach vorn. 3 Schallschlitze in der Front. Dafür bekommt die Platine unten mittig eine Aussparung von 5 Spalten × 2 Reihen.
 - **IR an der Oberkante:** 2 Löcher Ø 5,3 für die TSAL6200 und in der Mitte ein Fenster 7 × 5,5 mm für den Empfänger. Dahinter klemmen 2 Backen (7,4 mm Abstand) das 7,5 mm breite Empfänger-Gehäuse fest. Alle liegen flach auf einem Lochraster-Streifen 40 × 10 mm. Der Streifen liegt auf 2 Haltern auf (9,5 mm über der Front), die Rückwand drückt ihn fest.
 - **USB-C:** sitzt jetzt mittig unten in der Rückwand (Einbau-Verlängerung, später Ladestation).
 - **Verschraubung:** 4 Dome mit Sechskant-Tasche für M3-Muttern (oben 2 neben dem IR-Streifen, unten 2 ganz am Rand unter der Tasten-Platine). Mutter eindrücken, mit einem Tropfen Sekundenkleber sichern. Schrauben: M3-Senkkopf von hinten, Länge folgt mit der Rückwand.
@@ -55,6 +56,6 @@ A4-Blatt 1:1 mit Taster- und Lötseite, Schnittkante und einer Tabelle, in welch
 
 ### Rückwand
 
-Folgt: Keil (unten dicker), Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für einen flachen LiPo hinter den Tasten (bis 5 × 50 × 50 mm, z. B. 505050), USB-C mittig unten, Ein/Aus-Schalter links oben, Piezo Ø 12.
+Folgt: Keil (unten dicker), Senkungen für die M3-Schrauben, 4 Säulen mit Senkbohrung für die originalen M2 × 5 in die Messinghülsen des Moduls, Platz für einen flachen LiPo hinter den Tasten (bis 5 × 50 × 50 mm, z. B. 505050), USB-C mittig unten, Ein/Aus-Schalter links oben.
 
 Vorschaubild neu erzeugen: `python render_preview.py stl/oberschale.stl stl/oberschale_vorschau.png` (braucht matplotlib).

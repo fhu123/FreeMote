@@ -87,6 +87,15 @@ NUT_AF   = 5.8      # Schluesselweite Tasche (Mutter 5,5)
 NUT_H    = 2.6
 
 # --- IR-Streifen an der Oberkante ---------------------------
+# --- Piezo unten mittig (Membran nach vorn, Schlitze in der Front) ---
+PZ_D      = 12.0    # Piezo 12 x 9 mm
+PZ_Y      = 172.0   # Mitte (zwischen den unteren Schraubdomen)
+PZ_RING_T = 1.2     # Ringwand
+PZ_RING_H = 4.0
+PZ_SLOTS  = [(-2.6, 6.0), (0.0, 8.0), (2.6, 6.0)]   # (y-Versatz, Laenge)
+PZ_SLOT_W = 1.2
+NOTCH_COLS, NOTCH_ROWS = 5, 2   # Aussparung in der Platine (Loecher)
+
 IR_LED_X  = [-14.0, 14.0]
 IR_LED_D  = 5.3     # Loch fuer TSAL6200 (5 mm)
 IR_RX_W, IR_RX_H = 7.0, 5.5   # Fenster fuer den Empfaenger
@@ -182,6 +191,13 @@ def oberschale():
         body -= slab(circle(SCREW_D, x, y), SCREW_Z, TOP_H + 1)
         nut = CrossSection.circle(hexr, 6).translate(P(x, y))   # Flanken zur Wand
         body -= slab(nut, TOP_H - NUT_H, TOP_H + LIP_H + 1)   # Steg dort ausgespart
+
+    # --- Piezo: Ring auf der Front, Schallschlitze ---
+    ring = circle(PZ_D + 0.3 + 2 * PZ_RING_T, 0, PZ_Y) - circle(PZ_D + 0.3, 0, PZ_Y)
+    body += slab(ring, FRONT_T - 0.01, FRONT_T + PZ_RING_H) ^ slab(outline(WALL - 0.01), 0, TOP_H)
+    body -= slab(circle(PZ_D + 0.3, 0, PZ_Y), FRONT_T, FRONT_T + PZ_RING_H + 1)
+    for dy, ln in PZ_SLOTS:
+        body -= slab(rrect(ln, PZ_SLOT_W, PZ_SLOT_W / 2 - 0.01, 0, PZ_Y + dy), -1, FRONT_T + 1)
 
     # --- Tasten ---
     for name, form, x, y in KEYS:
