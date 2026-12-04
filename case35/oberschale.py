@@ -97,16 +97,17 @@ PZ_SLOT_W = 1.2
 NOTCH_COLS, NOTCH_ROWS = 5, 2   # Aussparung in der Platine (Loecher)
 
 IR_LED_X  = [-14.0, 14.0]
-IR_LED_D  = 5.3     # Loch fuer TSAL6200 (5 mm)
-IR_RX_W, IR_RX_H = 7.0, 5.5   # Fenster fuer den Empfaenger
-RX_BODY   = 7.5     # Breite Empfaenger-Gehaeuse (klemmt zwischen 2 Backen)
-RX_JAW_T, RX_JAW_L = 1.2, 5.0
-IR_Z      = 7.0     # Hoehe der Lochmitte ueber der Front
-STRIP_W   = 40.0    # Lochraster-Streifen
-STRIP_Y   = (6.0, 16.0)
-STRIP_Z   = 9.5     # Streifen liegt auf dieser Hoehe auf
-HOLDER_W  = 3.2     # Halter neben dem Streifen
-LEDGE_W   = 1.8     # Auflage unter dem Streifenrand
+IR_LED_D  = 5.3     # Bohrung fuer TSAL6200 (Koerper 5,0)
+LED_LEN   = 8.7     # TSAL6200 mit Kragen (Datenblatt 8,7 +-0,3)
+LED_FL_D, LED_FL_T = 5.8, 1.0   # Kragen
+LED_OUT   = 2.5     # so weit schaut die LED aus dem Gehaeuse
+LED_Z     = 13.5    # = TOP_H: LED-Mitte liegt genau auf der Fuge
+GUIDE_W   = 8.6     # Halbschalen-Fuehrung (Breite)
+# Empfaenger (L 7 x H 8,5 x B 5,5): steht auf der Front, X zeigt nach aussen
+RX_W, RX_D, RX_H = 7.0, 5.5, 8.5
+RX_WIN_W  = 6.2     # Fenster etwas schmaler als die Diode (sie rutscht nicht durch)
+RX_WIN_Z  = (2.5, 10.0)
+RX_JAW_T  = 1.2
 
 # USB-C sitzt jetzt in der Rueckwand (dort ist hinter der Platine Platz).
 
@@ -204,27 +205,30 @@ def oberschale():
         body -= slab(key_shape(form).translate(P(x, y)), -1, FRONT_T + 1)
         body -= slab(key_shape(form, RELIEF_D).translate(P(x, y)), FRONT_T - RELIEF_H, FRONT_T + 1)
 
-    # --- IR-Streifen: Halter mit Auflage ---
-    y0, y1 = STRIP_Y
-    sy = (y0 + y1) / 2
-    for s in (-1, 1):
-        hx = s * (STRIP_W / 2 + 0.3 + HOLDER_W / 2)
-        body += slab(rrect(HOLDER_W, y1 - y0 + 2, 0.5, hx, sy), FRONT_T - 0.01, TOP_H)
-        lx = s * (STRIP_W / 2 + 0.3 - LEDGE_W / 2 + 0.4)   # 0.8 in den Halter hinein
-        body += slab(rrect(LEDGE_W + 0.8, y1 - y0, 0.3, lx, sy), FRONT_T - 0.01, STRIP_Z)
-    # Loecher in der Oberkante (Achse entlang y)
+    # --- IR-Kante: 2 LEDs geteilt an der Fuge, Empfaenger in einer U-Tasche ---
+    def ycyl(d, x, y0, y1, z):
+        c = Manifold.cylinder(y1 - y0, d / 2, d / 2, SEG).rotate([90, 0, 0])
+        return c.translate([-x, -y0, z])
+    fl0 = LED_LEN - LED_OUT - LED_FL_T          # Kragen beginnt (ab Aussenkante)
+    fl1 = fl0 + LED_FL_T + 0.2
+    back = fl1 + 1.2
     for x in IR_LED_X:
-        hole = Manifold.cylinder(WALL * 4, IR_LED_D / 2, IR_LED_D / 2, SEG)
-        body -= hole.rotate([90, 0, 0]).translate([x, WALL * 2, IR_Z])
-    rx = Manifold.cube([IR_RX_W, WALL * 4, IR_RX_H], center=True).translate([0, 0, IR_Z])
-    body -= rx
-    # Klemmbacken fuer den Empfaenger (0,1 mm Uebermass, oben angeschraegt)
-    gap = RX_BODY - 0.1
+        # untere Halbschale (die obere kommt in die Unterschale)
+        g = slab(rrect(GUIDE_W, back - WALL + 0.01, 0.5, x, (WALL + back) / 2), LED_Z - GUIDE_W / 2, LED_Z)
+        body += g
+        body -= ycyl(IR_LED_D, x, -1, fl0 + 0.1, LED_Z)              # Bohrung, auch durch Wand + Steg
+        body -= ycyl(LED_FL_D + 0.4, x, fl0, fl1, LED_Z)             # Sitz fuer den Kragen
+        body -= slab(rrect(5.0, back - fl1 + 2, 0.01, x, (fl1 + back) / 2 + 1), LED_Z - 1.2, LED_Z + 5)  # Beinchen
+    # Empfaenger: Fenster + Backen + Anschlag hinten
+    wz0, wz1 = RX_WIN_Z
+    body -= slab(rrect(RX_WIN_W, WALL * 2 + 0.02, 0.5, 0, 0), wz0, wz1)
+    jl = RX_D + 0.2
     for s_ in (-1, 1):
-        cx = s_ * (gap / 2 + RX_JAW_T / 2)
-        jaw = slab(rrect(RX_JAW_T, RX_JAW_L, 0.3, cx, WALL + RX_JAW_L / 2 - 0.01),
-                   FRONT_T - 0.01, STRIP_Z - 0.3)
-        body += jaw
+        cx = s_ * (RX_W / 2 + RX_JAW_T / 2)
+        body += slab(rrect(RX_JAW_T, jl + RX_JAW_T, 0.3, cx, WALL + (jl + RX_JAW_T) / 2 - 0.01),
+                     FRONT_T - 0.01, FRONT_T + 7.0)
+    body += slab(rrect(RX_W + 2 * RX_JAW_T, RX_JAW_T, 0.3, 0, WALL + jl + RX_JAW_T / 2),
+                 FRONT_T - 0.01, FRONT_T + 4.0)
 
     # --- Lochraster-Platine: 3 Stuetzen + seitliche Fuehrungen oben ---
     # Unten stoppen die M3-Dome die Platine, oben das Display-Modul.
