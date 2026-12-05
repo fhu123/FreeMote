@@ -79,10 +79,29 @@ SNAP        = 0.4               # Rastnase ueber der Platine
 BOARD_T     = 1.0               # Dicke Lochraster
 # Eck-Stege: gerade Stege quer ueber jede Platinen-Ecke (45 Grad), so hoch
 # wie die Bolzen. Die Platine liegt dann auch an den Ecken auf und kippt nicht.
-# Zahl = Schenkel-Laenge ab der Ecke. Unten links (Plan, Blick von vorn) nur
-# kurz, weil dort die Mute-Taste nah an der Ecke sitzt.
+# Zahl = Schenkel-Laenge ab der Ecke. Die Gummitasten brauchen rundum
+# 2 mm Rand auf der Front, deshalb halten die Stege >= 2 mm Abstand zu
+# den Loechern. Unten links (Plan, Blick von vorn) sitzt Mute zu nah an der
+# Ecke: dort ein gerader Steg an der Unterkante zwischen Mute und Piezo.
 RIB_W       = 1.6
-CORNER_RIBS = {(-1, -1): 9.0, (1, -1): 9.0, (-1, 1): 5.5, (1, 1): 9.0}
+CORNER_RIBS = {(-1, -1): 8.0, (1, -1): 8.0, (1, 1): 9.0}
+EDGE_RIBS   = [(-22.0, -13.0)]   # x von..bis an der Platinen-Unterkante
+# Verbindungs-Stege (Idee des Nutzers): von jedem Bolzen zur Ecke, dazu
+# einer oben mittig zwischen Home/Menue und je einer links/rechts zwischen
+# Steuerkreuz und Seitentasten. Mittellinien (Plan x, y), Breite RIB_W.
+# Um Power und Mute herum laufen sie steiler zur Kante (2 mm Gummirand frei).
+_BY = 146.0 - 2.54 + 2.0 + (-12.5 * 2.54 - 1.27)   # Platinen-Oberkante
+_BB = _BY + 23 * 2.54                               # Platinen-Unterkante
+SUPPORT_RIBS = [
+    ((15.24, 130.22), (30.95, _BY + 0.8)),          # Bolzen -> Ecke (Back-Seite oben)
+    ((15.24, 163.24), (30.95, _BB - 0.8)),          # Bolzen -> Ecke (Quelle-Seite unten)
+    ((-15.24, 130.22), (-19.0, _BY + 0.8)),         # Bolzen -> Oberkante (neben Power)
+    ((-19.0, _BY + 0.8), (-30.95, _BY + 0.8)),      # Oberkante bis Ecke
+    ((-15.24, 163.24), (-19.5, _BB - 0.8)),         # Bolzen -> Unterkante (neben Mute)
+    ((0.0, _BY + 0.8), (0.0, 121.0)),               # oben mittig
+    ((18.9, 141.5), (18.9, 149.5)),                 # Steuerkreuz <-> Back/Quelle
+    ((-18.9, 138.0), (-18.9, 150.0)),               # Steuerkreuz <-> Vol
+]
 
 # --- Verschraubung (M3 + Sechskantmutter) -------------------
 POSTS    = [(-28.5, 8.0, 8.6), (28.5, 8.0, 8.6), (-14.0, 175.5, 8.0), (14.0, 175.5, 8.0)]
@@ -254,6 +273,17 @@ def oberschale():
         if rib.area() < 0.1:
             rib = CrossSection([[P(*p) for p in reversed(pts)]])
         body += slab(rib, FRONT_T - 0.01, BOARD_Z)
+    for (ax_, ay_), (bx_, by_) in SUPPORT_RIBS:
+        ln = math.hypot(bx_ - ax_, by_ - ay_)
+        ang = math.degrees(math.atan2(-(by_ - ay_), -(bx_ - ax_)))   # Modell-Richtung
+        r = CrossSection.square([ln + RIB_W, RIB_W], center=True).rotate(ang)
+        r = r.translate(P((ax_ + bx_) / 2, (ay_ + by_) / 2))
+        body += slab(r, FRONT_T - 0.01, BOARD_Z)
+    for x0, x1 in EDGE_RIBS:
+        r = rrect(x1 - x0, RIB_W, 0.01, (x0 + x1) / 2, ey1 - RIB_W / 2)
+        body += slab(r, FRONT_T - 0.01, BOARD_Z)
+    for gx, gy in PILLARS:                         # Bolzen-Loecher wieder frei
+        body -= slab(circle(PILLAR_HOLE, gx * PITCH, DPAD_Y + gy * PITCH), FRONT_T + 1.0, BOARD_Z + 1)
     # Federnde Stege links/rechts mit Rastnase: Platine von hinten
     # eindruecken, sie klickt hinter der Nase ein.
     xe = BOARD_W / 2 + BOARD_CLR                       # Platinen-Kante
