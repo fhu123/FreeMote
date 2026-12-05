@@ -77,6 +77,12 @@ GUIDE_LEN   = 7.0
 GUIDE_Y     = [117.5, 160.0]    # Mitte der Stege (oben, unten)
 SNAP        = 0.4               # Rastnase ueber der Platine
 BOARD_T     = 1.0               # Dicke Lochraster
+# Eck-Stege: gerade Stege quer ueber jede Platinen-Ecke (45 Grad), so hoch
+# wie die Bolzen. Die Platine liegt dann auch an den Ecken auf und kippt nicht.
+# Zahl = Schenkel-Laenge ab der Ecke. Unten links (Plan, Blick von vorn) nur
+# kurz, weil dort die Mute-Taste nah an der Ecke sitzt.
+RIB_W       = 1.6
+CORNER_RIBS = {(-1, -1): 9.0, (1, -1): 9.0, (-1, 1): 5.5, (1, 1): 9.0}
 
 # --- Verschraubung (M3 + Sechskantmutter) -------------------
 POSTS    = [(-28.5, 8.0, 8.6), (28.5, 8.0, 8.6), (-14.0, 175.5, 8.0), (14.0, 175.5, 8.0)]
@@ -236,6 +242,18 @@ def oberschale():
         x, y = gx * PITCH, DPAD_Y + gy * PITCH
         body += slab(circle(PILLAR_D, x, y), FRONT_T - 0.01, BOARD_Z)
         body -= slab(circle(PILLAR_HOLE, x, y), FRONT_T + 1.0, BOARD_Z + 1)
+    # Eck-Stege (eckig, ohne Rundung), 0,15 mm innerhalb der Platinen-Kante
+    ex = BOARD_W / 2 - 0.15
+    ey0 = DPAD_Y + BOARD_TOP + 0.15
+    ey1 = DPAD_Y + BOARD_TOP + BOARD_H - 0.15
+    for (sx, sy), a in CORNER_RIBS.items():
+        cx, cy = sx * ex, (ey0 if sy < 0 else ey1)
+        b = a - RIB_W * math.sqrt(2)
+        pts = [(cx, cy - sy * b), (cx, cy - sy * a), (cx - sx * a, cy), (cx - sx * b, cy)]
+        rib = CrossSection([[P(*p) for p in pts]])
+        if rib.area() < 0.1:
+            rib = CrossSection([[P(*p) for p in reversed(pts)]])
+        body += slab(rib, FRONT_T - 0.01, BOARD_Z)
     # Federnde Stege links/rechts mit Rastnase: Platine von hinten
     # eindruecken, sie klickt hinter der Nase ein.
     xe = BOARD_W / 2 + BOARD_CLR                       # Platinen-Kante
